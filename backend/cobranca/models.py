@@ -1,9 +1,26 @@
+"""Modelos de cobrança: Plano -> Assinatura -> Pagamento.
+
+Relações (ForeignKey = "pertence a"):
+- uma Assinatura pertence a um Aluno e a um Plano;
+- um Pagamento pertence a uma Assinatura (uma por mês).
+
+`on_delete` diz o que acontece quando o "dono" é apagado:
+- CASCADE: apaga junto (apagou o aluno, some a assinatura dele);
+- PROTECT: impede (não dá para apagar um Plano que tem assinantes).
+
+`settings.AUTH_USER_MODEL` é o jeito recomendado de apontar para o Aluno
+sem importar o modelo diretamente.
+"""
+
 from django.conf import settings
 from django.db import models
 
 
 class Nivel(models.TextChoices):
-    """Nível do plano. Também usado para dizer o plano mínimo de uma sala."""
+    """Lista fechada de opções: o banco guarda "basico", a tela mostra "Básico".
+
+    Também usado para dizer o plano mínimo de uma sala.
+    """
 
     BASICO = "basico", "Básico"
     PREMIUM = "premium", "Premium"

@@ -1,3 +1,11 @@
+"""Modelos do app "contas": quem usa o sistema e como o app prova quem é.
+
+Um *modelo* do Django é uma classe Python que vira uma tabela no banco.
+Cada atributo do tipo `models.AlgumaCoisaField` vira uma coluna.
+Depois de mudar um modelo, rode `python manage.py makemigrations` (gera o
+"roteiro" da mudança) e `python manage.py migrate` (aplica no banco).
+"""
+
 import hashlib
 import secrets
 from datetime import timedelta
@@ -10,34 +18,48 @@ from django.utils import timezone
 
 
 class AlunoManager(BaseUserManager):
-    """Cria usuários usando o e-mail como login (não existe 'username')."""
+    """Fábrica de usuários: é ela que roda em `Aluno.objects.create_user(...)`.
+
+    Precisamos de uma própria porque o Django, por padrão, faz login com
+    "username". Aqui o login é o e-mail.
+    """
 
     use_in_migrations = True
 
-    def _criar(self, email, password, **campos):
+    def _criar(self, email: str, password: str | None, **campos) -> "Aluno":
         if not email:
             raise ValueError("O e-mail é obrigatório.")
+        # Tudo em minúsculas: "Ana@X.com" e "ana@x.com" são a mesma pessoa.
         aluno = self.model(email=self.normalize_email(email).lower(), **campos)
+        # set_password nunca guarda a senha: guarda um hash (impressão digital
+        # irreversível). Nem a instrutora nem quem invadir o banco vê a senha.
         aluno.set_password(password)
         aluno.save(using=self._db)
         return aluno
 
-    def create_user(self, email, password=None, **campos):
+    def create_user(self, email: str, password: str | None = None, **campos) -> "Aluno":
+        """Aluno comum: sem acesso ao painel."""
         campos.setdefault("is_staff", False)
         campos.setdefault("is_superuser", False)
         return self._criar(email, password, **campos)
 
-    def create_superuser(self, email, password=None, **campos):
+    def create_superuser(self, email: str, password: str | None = None, **campos) -> "Aluno":
+        """Usado pelo comando `createsuperuser`: a conta da instrutora."""
         campos["is_staff"] = True
         campos["is_superuser"] = True
         return self._criar(email, password, **campos)
 
 
 class Aluno(AbstractBaseUser, PermissionsMixin):
-    """Usuário do sistema. A instrutora também é um Aluno, com is_staff=True."""
+    """Usuário do sistema (tabela `contas_aluno`).
+
+    A instrutora também é um Aluno, com `is_staff=True`. Herdar de
+    `AbstractBaseUser` traz senha e último login prontos; `PermissionsMixin`
+    traz grupos e permissões do painel.
+    """
 
     nome = models.CharField("nome", max_length=150)
-    email = models.EmailField("e-mail", unique=True)
+    email = models.EmailField("e-mail", unique=True)  # unique: não repete no banco
     telefone = models.CharField("telefone para contato", max_length=20, blank=True)
     # LGPD: guarda quando o aluno aceitou o termo de consentimento.
     aceitou_termos_em = models.DateTimeField("aceitou os termos em", null=True, blank=True)
@@ -45,40 +67,60 @@ class Aluno(AbstractBaseUser, PermissionsMixin):
     is_staff = models.BooleanField("acesso ao painel", default=False)
     criado_em = models.DateTimeField("criado em", auto_now_add=True)
 
+    # `Aluno.objects` passa a usar a fábrica acima.
     objects = AlunoManager()
 
-    USERNAME_FIELD = "email"
+    USERNAME_FIELD = "email"  # campo usado no login
     EMAIL_FIELD = "email"
-    REQUIRED_FIELDS = ["nome"]
+    REQUIRED_FIELDS = ["nome"]  # pedido pelo createsuperuser além de e-mail e senha
 
     class Meta:
-        verbose_name = "aluno"
+        verbose_name = "aluno"  # nome que aparece no painel
         verbose_name_plural = "alunos"
 
-    def __str__(self):
+    def __str__(self) -> str:
+        """Como o aluno aparece em listas do painel."""
         return f"{self.nome} <{self.email}>"
 
-    def set_password(self, raw_password):
-        """Trocar a senha desconecta o app em todos os aparelhos."""
+    def set_password(self, raw_password: str | None) -> None:
+        """Trocar a senha desconecta o app em todos os aparelhos.
+
+        `super()` chama a versão original do Django (que gera o hash) e,
+        depois, apagamos os tokens. `self.pk` é vazio quando o aluno ainda
+        nem foi salvo, e aí não há tokens para apagar.
+        """
         super().set_password(raw_password)
         if self.pk:
             self.tokens.all().delete()
 
 
-def _hash_token(chave):
+def _hash_token(chave: str) -> str:
+    """SHA-256 da chave: o mesmo texto sempre gera o mesmo hash, mas o hash
+    não pode ser revertido para a chave."""
     return hashlib.sha256(chave.encode()).hexdigest()
 
 
 class TokenManager(models.Manager):
-    def emitir(self, aluno):
-        """Cria um token novo e devolve a chave em texto (só aparece uma vez)."""
-        chave = secrets.token_urlsafe(32)
+    """Operações com tokens: emitir, conferir e revogar."""
+
+    def emitir(self, aluno: Aluno) -> str:
+        """Cria um token novo e devolve a chave em texto.
+
+        A chave vai para o app e nunca mais é vista pelo servidor: no banco
+        fica só o hash. É como a senha: se o banco vazar, os tokens não servem.
+        """
+        chave = secrets.token_urlsafe(32)  # 32 bytes aleatórios e seguros
         validade = timezone.now() + timedelta(days=settings.TOKEN_VALIDADE_DIAS)
         self.create(aluno=aluno, chave_hash=_hash_token(chave), expira_em=validade)
         return chave
 
-    def aluno_do_token(self, chave):
-        """Devolve o aluno dono de um token válido, ou None."""
+    def aluno_do_token(self, chave: str) -> Aluno | None:
+        """Devolve o aluno dono de um token válido, ou None.
+
+        Válido = o hash existe, não venceu e o aluno está ativo.
+        `select_related` busca o aluno na mesma consulta ao banco.
+        `expira_em__gt` significa "expira_em maior que" (gt = greater than).
+        """
         token = (
             self.select_related("aluno")
             .filter(
@@ -90,17 +132,22 @@ class TokenManager(models.Manager):
         )
         return token.aluno if token else None
 
-    def revogar(self, chave):
+    def revogar(self, chave: str) -> None:
         """Apaga o token (usado ao sair da conta)."""
         self.filter(chave_hash=_hash_token(chave)).delete()
 
 
 class Token(models.Model):
-    """Token de login do app. No banco fica só o hash, nunca a chave."""
+    """Token de login do app (tabela `contas_token`).
 
+    Um aluno pode ter vários: um por aparelho em que entrou.
+    """
+
+    # ForeignKey = "pertence a". CASCADE: apagou o aluno, apaga os tokens dele.
+    # related_name permite fazer `aluno.tokens.all()`.
     aluno = models.ForeignKey(Aluno, on_delete=models.CASCADE, related_name="tokens")
     chave_hash = models.CharField(max_length=64, unique=True)
-    criado_em = models.DateTimeField(auto_now_add=True)
+    criado_em = models.DateTimeField(auto_now_add=True)  # preenchido sozinho ao criar
     expira_em = models.DateTimeField()
 
     objects = TokenManager()
@@ -109,5 +156,5 @@ class Token(models.Model):
         verbose_name = "token de acesso"
         verbose_name_plural = "tokens de acesso"
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"Token de {self.aluno.email}"

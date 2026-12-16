@@ -1,8 +1,28 @@
+"""Testes da API de contas.
+
+Como ler um teste (padrão "prepara, age, confere"):
+
+    def test_login_com_senha_errada_e_recusado(client, aluno):   # prepara
+        resposta = client.post(LOGIN, {...})                      # age
+        assert resposta.status_code == 401                        # confere
+
+- O nome da função já diz o que está sendo garantido.
+- `client` e `aluno` são *fixtures*: o pytest cria antes do teste e entrega
+  pronto. `client` (do pytest-django) faz requisições como se fosse o app;
+  `aluno` e `auth` estão em backend/conftest.py.
+- `assert` = "isto precisa ser verdade". Se não for, o teste fica vermelho.
+- Cada teste roda num banco de teste separado, que é zerado no fim:
+  um teste nunca enxerga os dados do outro nem os seus dados reais.
+
+Rodar só este arquivo:  python -m pytest contas/tests/test_api.py -v
+"""
+
 import pytest
 
 from conftest import SENHA_PADRAO
 from contas.models import Aluno, Token
 
+# Libera o acesso ao banco de teste para todos os testes do arquivo.
 pytestmark = pytest.mark.django_db
 
 CADASTRO = "/api/contas/cadastro"

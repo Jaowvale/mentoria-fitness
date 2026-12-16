@@ -1,6 +1,25 @@
 {
+  // Usa o Python do ambiente virtual do projeto
   "python.defaultInterpreterPath": "${workspaceFolder}/.venv/Scripts/python.exe",
   "python.analysis.extraPaths": ["${workspaceFolder}/backend"],
+
+  // Dicas em cinza: tipo das variáveis, do retorno e nome dos parâmetros
+  "python.analysis.inlayHints.variableTypes": true,
+  "python.analysis.inlayHints.functionReturnTypes": true,
+  "python.analysis.inlayHints.callArgumentNames": "partial",
+  "python.analysis.typeCheckingMode": "basic",
+
+  // Ruff arruma o código e organiza os imports ao salvar
+  "[python]": {
+    "editor.defaultFormatter": "charliermarsh.ruff",
+    "editor.formatOnSave": true,
+    "editor.codeActionsOnSave": {
+      "source.organizeImports.ruff": "explicit"
+    }
+  },
+  "ruff.configuration": "${workspaceFolder}/backend/pyproject.toml",
+
+  // Testes no painel Testing (ícone de frasco)
   "python.testing.pytestEnabled": true,
   "python.testing.unittestEnabled": false,
   "python.testing.cwd": "${workspaceFolder}/backend",

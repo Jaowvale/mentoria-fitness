@@ -1,4 +1,15 @@
-"""Formatos de entrada e saída da API de contas (validados pelo Pydantic)."""
+"""Formatos de entrada e saída da API de contas.
+
+Um *Schema* descreve o formato de um JSON. Exemplo: `LoginEntrada` diz que o
+app precisa mandar {"email": "...", "senha": "..."}. Quem confere é o
+Pydantic (biblioteca que o Ninja usa): campo faltando, tipo errado ou texto
+grande demais vira erro 422 antes de chegar na nossa função.
+
+Os de saída (`...Saida`) fazem o contrário: escolhem o que vai na resposta.
+`AlunoSaida` não tem o campo de senha, então o hash nunca sai da API.
+
+`nome: str = Field(min_length=2)` se lê: "nome é texto, com pelo menos 2 letras".
+"""
 
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
@@ -7,6 +18,10 @@ from pydantic import field_validator
 
 
 def _email_valido(valor: str) -> str:
+    """Tira espaços, põe em minúsculas e confere o formato com o validador do Django.
+
+    Ligado aos schemas com `field_validator("email")`: roda sozinho a cada requisição.
+    """
     valor = valor.strip().lower()
     try:
         validate_email(valor)

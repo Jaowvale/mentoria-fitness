@@ -1,3 +1,14 @@
+"""Ponto de encontro da API: junta os routers de cada app.
+
+Caminho de uma requisição do app até a função certa:
+  /api/contas/login
+  -> config/urls.py manda tudo que começa com "api/" para este `api`
+  -> `add_router("/contas", ...)` manda "/contas/..." para contas/api.py
+  -> lá, `@router.post("/login")` chama a função `entrar`.
+
+A documentação interativa fica em /api/docs (gerada sozinha a partir dos schemas).
+"""
+
 from ninja import NinjaAPI
 from ninja.throttling import AnonRateThrottle, AuthRateThrottle
 
