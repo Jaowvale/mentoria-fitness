@@ -104,6 +104,7 @@ def test_plano_inexistente(client, auth, asaas_falso):
     )
 
     assert resposta.status_code == 404
+    assert resposta.json()["detail"] == "Plano não encontrado."
 
 
 @pytest.mark.parametrize(

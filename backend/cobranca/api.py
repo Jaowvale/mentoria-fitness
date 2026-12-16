@@ -4,7 +4,6 @@ import hmac
 import logging
 
 from django.conf import settings
-from django.shortcuts import get_object_or_404
 from ninja import Router
 from ninja.errors import HttpError
 from ninja.responses import Status
@@ -50,7 +49,9 @@ def assinar(request, dados: AssinarEntrada):
 
     O pagamento acontece fora do app (regra das lojas de apps): o app só abre o link.
     """
-    plano = get_object_or_404(Plano, pk=dados.plano_id)
+    plano = Plano.objects.filter(pk=dados.plano_id).first()
+    if plano is None:
+        return Status(404, {"detail": "Plano não encontrado."})
     try:
         assinatura = servicos.assinar(request.auth, plano, dados.cpf)
     except servicos.JaTemAssinatura:
