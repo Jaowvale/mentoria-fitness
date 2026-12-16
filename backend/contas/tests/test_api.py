@@ -1,0 +1,171 @@
+import pytest
+
+from conftest import SENHA_PADRAO
+from contas.models import Aluno, Token
+
+pytestmark = pytest.mark.django_db
+
+CADASTRO = "/api/contas/cadastro"
+LOGIN = "/api/contas/login"
+EU = "/api/contas/eu"
+SAIR = "/api/contas/sair"
+
+
+def dados_cadastro(**extra):
+    dados = {
+        "nome": "Carla Lima",
+        "email": "carla@exemplo.com",
+        "senha": SENHA_PADRAO,
+        "telefone": "11999990000",
+        "aceita_termos": True,
+    }
+    return {**dados, **extra}
+
+
+# Cadastro
+
+
+def test_cadastro_cria_aluno_e_devolve_token(client):
+    resposta = client.post(CADASTRO, dados_cadastro(), content_type="application/json")
+
+    assert resposta.status_code == 201
+    corpo = resposta.json()
+    assert corpo["aluno"]["email"] == "carla@exemplo.com"
+    assert Token.objects.aluno_do_token(corpo["token"]).nome == "Carla Lima"
+
+
+def test_cadastro_registra_aceite_dos_termos(client):
+    client.post(CADASTRO, dados_cadastro(), content_type="application/json")
+
+    assert Aluno.objects.get(email="carla@exemplo.com").aceitou_termos_em is not None
+
+
+def test_cadastro_sem_aceitar_termos_e_recusado(client):
+    resposta = client.post(
+        CADASTRO, dados_cadastro(aceita_termos=False), content_type="application/json"
+    )
+
+    assert resposta.status_code == 400
+    assert not Aluno.objects.exists()
+
+
+def test_cadastro_com_email_repetido_e_recusado(client, aluno):
+    resposta = client.post(
+        CADASTRO, dados_cadastro(email="ANA@exemplo.com"), content_type="application/json"
+    )
+
+    assert resposta.status_code == 409
+
+
+def test_cadastro_com_senha_fraca_e_recusado(client):
+    resposta = client.post(
+        CADASTRO, dados_cadastro(senha="123"), content_type="application/json"
+    )
+
+    assert resposta.status_code == 400
+    assert not Aluno.objects.exists()
+
+
+def test_cadastro_com_email_invalido_e_recusado(client):
+    resposta = client.post(
+        CADASTRO, dados_cadastro(email="nao-e-email"), content_type="application/json"
+    )
+
+    assert resposta.status_code == 422
+
+
+# Login
+
+
+def test_login_com_senha_certa_devolve_token(client, aluno):
+    resposta = client.post(
+        LOGIN, {"email": "ana@exemplo.com", "senha": SENHA_PADRAO}, content_type="application/json"
+    )
+
+    assert resposta.status_code == 200
+    assert Token.objects.aluno_do_token(resposta.json()["token"]) == aluno
+
+
+def test_login_ignora_maiusculas_no_email(client, aluno):
+    resposta = client.post(
+        LOGIN, {"email": "Ana@Exemplo.com", "senha": SENHA_PADRAO}, content_type="application/json"
+    )
+
+    assert resposta.status_code == 200
+
+
+def test_login_com_senha_errada_e_recusado(client, aluno):
+    resposta = client.post(
+        LOGIN, {"email": "ana@exemplo.com", "senha": "errada"}, content_type="application/json"
+    )
+
+    assert resposta.status_code == 401
+    assert resposta.json()["detail"] == "E-mail ou senha incorretos."
+
+
+def test_login_de_email_inexistente_da_a_mesma_mensagem(client):
+    resposta = client.post(
+        LOGIN, {"email": "ninguem@exemplo.com", "senha": "x"}, content_type="application/json"
+    )
+
+    assert resposta.status_code == 401
+    assert resposta.json()["detail"] == "E-mail ou senha incorretos."
+
+
+def test_login_tem_limite_de_tentativas(client, aluno):
+    errado = {"email": "ana@exemplo.com", "senha": "errada"}
+    for _ in range(10):
+        client.post(LOGIN, errado, content_type="application/json")
+
+    resposta = client.post(LOGIN, errado, content_type="application/json")
+
+    assert resposta.status_code == 429
+
+
+# Dados do aluno logado
+
+
+def test_eu_devolve_dados_do_aluno(client, aluno, auth):
+    resposta = client.get(EU, **auth)
+
+    assert resposta.status_code == 200
+    assert resposta.json() == {
+        "id": aluno.id,
+        "nome": "Ana Souza",
+        "email": "ana@exemplo.com",
+        "telefone": "",
+    }
+
+
+def test_eu_sem_token_e_recusado(client):
+    assert client.get(EU).status_code == 401
+
+
+def test_eu_com_token_invalido_e_recusado(client):
+    assert client.get(EU, HTTP_AUTHORIZATION="Bearer inventado").status_code == 401
+
+
+# Sair e apagar conta
+
+
+def test_sair_invalida_o_token(client, token, auth):
+    resposta = client.post(SAIR, **auth)
+
+    assert resposta.status_code == 204
+    assert Token.objects.aluno_do_token(token) is None
+
+
+def test_apagar_conta_remove_aluno(client, aluno, auth):
+    resposta = client.delete(
+        EU, {"senha": SENHA_PADRAO}, content_type="application/json", **auth
+    )
+
+    assert resposta.status_code == 204
+    assert not Aluno.objects.filter(pk=aluno.pk).exists()
+
+
+def test_apagar_conta_exige_senha_certa(client, aluno, auth):
+    resposta = client.delete(EU, {"senha": "errada"}, content_type="application/json", **auth)
+
+    assert resposta.status_code == 401
+    assert Aluno.objects.filter(pk=aluno.pk).exists()
