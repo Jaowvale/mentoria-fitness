@@ -72,6 +72,10 @@ class Assinatura(models.Model):
         return f"{self.aluno} - {self.plano.nome} ({self.get_status_display()})"
 
 
+class EventoWebhook(models.Model):
+    evento_id = models.CharField(max_length=100, unique=True)
+
+
 class Pagamento(models.Model):
     class Status(models.TextChoices):
         PENDENTE = "pendente", "Pendente"

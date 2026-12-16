@@ -180,6 +180,30 @@ def test_apagar_conta_remove_aluno(client, aluno, auth):
     assert not Aluno.objects.filter(pk=aluno.pk).exists()
 
 
+def test_apagar_conta_cancela_assinatura_no_asaas(
+    client, aluno, auth, plano_basico, criar_assinatura, asaas_falso
+):
+    criar_assinatura(plano_basico, asaas_id="sub_123")
+
+    resposta = client.delete(EU, {"senha": SENHA_PADRAO}, content_type="application/json", **auth)
+
+    assert resposta.status_code == 204
+    assert asaas_falso.chamadas_de("DELETE", "/subscriptions/sub_123")
+
+
+def test_nao_apaga_conta_se_o_asaas_nao_cancelar(
+    client, aluno, auth, plano_basico, criar_assinatura, asaas_falso
+):
+    # Sem cancelar no Asaas, o aluno continuaria sendo cobrado sem ter conta.
+    criar_assinatura(plano_basico)
+    asaas_falso.falhar = True
+
+    resposta = client.delete(EU, {"senha": SENHA_PADRAO}, content_type="application/json", **auth)
+
+    assert resposta.status_code == 502
+    assert Aluno.objects.filter(pk=aluno.pk).exists()
+
+
 def test_apagar_conta_exige_senha_certa(client, aluno, auth):
     resposta = client.delete(EU, {"senha": "errada"}, content_type="application/json", **auth)
 
