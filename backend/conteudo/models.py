@@ -1,0 +1,166 @@
+from django.conf import settings
+from django.db import models
+
+from cobranca.models import Nivel
+
+
+class Sala(models.Model):
+    """Sala de grupo. Só entra quem tem plano igual ou acima do nível mínimo."""
+
+    nome = models.CharField("nome", max_length=100)
+    nivel_minimo = models.CharField(
+        "plano mínimo", max_length=10, choices=Nivel.choices, default=Nivel.BASICO
+    )
+
+    class Meta:
+        verbose_name = "sala"
+        verbose_name_plural = "salas"
+
+    def __str__(self):
+        return self.nome
+
+
+class Mensagem(models.Model):
+    sala = models.ForeignKey(
+        Sala, on_delete=models.CASCADE, related_name="mensagens", verbose_name="sala"
+    )
+    aluno = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="mensagens_em_salas",
+        verbose_name="autor",
+    )
+    texto = models.TextField("texto")
+    criada_em = models.DateTimeField("criada em", auto_now_add=True)
+    fixada = models.BooleanField("fixada (aviso)", default=False)
+
+    class Meta:
+        verbose_name = "mensagem de sala"
+        verbose_name_plural = "mensagens de sala"
+        ordering = ["criada_em"]
+
+    def __str__(self):
+        return f"{self.aluno.nome} em {self.sala}: {self.texto[:40]}"
+
+
+class Dificuldade(models.TextChoices):
+    INICIANTE = "iniciante", "Iniciante"
+    INTERMEDIARIO = "intermediario", "Intermediário"
+    AVANCADO = "avancado", "Avançado"
+
+
+class Exercicio(models.Model):
+    nome = models.CharField("nome", max_length=100)
+    grupo_muscular = models.CharField("grupo muscular", max_length=50)
+    nivel = models.CharField(
+        "nível", max_length=15, choices=Dificuldade.choices, default=Dificuldade.INICIANTE
+    )
+
+    class Meta:
+        verbose_name = "exercício"
+        verbose_name_plural = "exercícios"
+        ordering = ["nome"]
+
+    def __str__(self):
+        return self.nome
+
+
+class Video(models.Model):
+    exercicio = models.ForeignKey(
+        Exercicio, on_delete=models.CASCADE, related_name="videos", verbose_name="exercício"
+    )
+    bunny_video_id = models.CharField("ID do vídeo no Bunny", max_length=64, unique=True)
+    titulo = models.CharField("título", max_length=150)
+    duracao = models.PositiveIntegerField("duração (segundos)", default=0)
+    erros_comuns = models.TextField("erros comuns", blank=True)
+
+    class Meta:
+        verbose_name = "vídeo"
+        verbose_name_plural = "vídeos"
+
+    def __str__(self):
+        return self.titulo
+
+
+class Treino(models.Model):
+    """Treino modelo (sem aluno) ou ficha personalizada de um aluno."""
+
+    nome = models.CharField("nome", max_length=100)
+    objetivo = models.CharField("objetivo", max_length=150, blank=True)
+    aluno = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="treinos",
+        null=True,
+        blank=True,
+        verbose_name="aluno (vazio = treino modelo)",
+    )
+
+    class Meta:
+        verbose_name = "treino"
+        verbose_name_plural = "treinos"
+
+    def __str__(self):
+        return self.nome
+
+
+class ItemTreino(models.Model):
+    treino = models.ForeignKey(
+        Treino, on_delete=models.CASCADE, related_name="itens", verbose_name="treino"
+    )
+    exercicio = models.ForeignKey(
+        Exercicio, on_delete=models.PROTECT, related_name="itens", verbose_name="exercício"
+    )
+    ordem = models.PositiveSmallIntegerField("ordem", default=1)
+    series = models.PositiveSmallIntegerField("séries", default=3)
+    # Texto para aceitar faixas como "8-12" ou "até a falha".
+    repeticoes = models.CharField("repetições", max_length=20, default="10")
+    descanso = models.PositiveSmallIntegerField("descanso (segundos)", default=60)
+
+    class Meta:
+        verbose_name = "item do treino"
+        verbose_name_plural = "itens do treino"
+        ordering = ["treino", "ordem"]
+
+    def __str__(self):
+        return f"{self.ordem}. {self.exercicio} - {self.series}x{self.repeticoes}"
+
+
+class Mentoria(models.Model):
+    """Encontro ao vivo. No MVP, o link é do Google Meet."""
+
+    titulo = models.CharField("título", max_length=150)
+    inicio = models.DateTimeField("início")
+    link_ou_sala = models.CharField("link ou sala", max_length=300)
+    gravacao = models.URLField("link da gravação", blank=True)
+
+    class Meta:
+        verbose_name = "mentoria ao vivo"
+        verbose_name_plural = "mentorias ao vivo"
+        ordering = ["-inicio"]
+
+    def __str__(self):
+        return f"{self.titulo} ({self.inicio:%d/%m/%Y %H:%M})"
+
+
+class Inscricao(models.Model):
+    mentoria = models.ForeignKey(
+        Mentoria, on_delete=models.CASCADE, related_name="inscricoes", verbose_name="mentoria"
+    )
+    aluno = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="inscricoes",
+        verbose_name="aluno",
+    )
+    presenca = models.BooleanField("compareceu", default=False)
+
+    class Meta:
+        verbose_name = "inscrição"
+        verbose_name_plural = "inscrições"
+        constraints = [
+            models.UniqueConstraint(fields=["mentoria", "aluno"], name="inscricao_unica")
+        ]
+
+    def __str__(self):
+        return f"{self.aluno} em {self.mentoria.titulo}"

@@ -1,0 +1,25 @@
+# Serviços de apoio para o ambiente local: banco e Redis.
+# O Django roda fora do Docker, direto no ambiente virtual.
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: mentoria
+      POSTGRES_USER: mentoria
+      POSTGRES_PASSWORD: mentoria
+    ports:
+      - "5432:5432"
+    volumes:
+      - dados_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mentoria -d mentoria"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7
+    ports:
+      - "6379:6379"
+
+volumes:
+  dados_postgres:
