@@ -44,9 +44,7 @@ def enviar(client, webhook_configurado):
     """Envia um evento como o Asaas enviaria, com o token certo."""
 
     def _enviar(evento):
-        return client.post(
-            WEBHOOK, evento, content_type="application/json", **webhook_configurado
-        )
+        return client.post(WEBHOOK, evento, content_type="application/json", **webhook_configurado)
 
     return _enviar
 
@@ -177,9 +175,7 @@ def test_evento_repetido_e_processado_uma_vez_so(enviar, assinatura):
     enviar(evento_pagamento("PAYMENT_RECEIVED", evento_id="evt_2", pagamento_id="pay_1"))
 
     # O Asaas reenvia o evento antigo de atraso: não pode vencer de novo.
-    resposta = enviar(
-        evento_pagamento("PAYMENT_OVERDUE", evento_id="evt_1", pagamento_id="pay_1")
-    )
+    resposta = enviar(evento_pagamento("PAYMENT_OVERDUE", evento_id="evt_1", pagamento_id="pay_1"))
 
     assert resposta.status_code == 200
     assinatura.refresh_from_db()

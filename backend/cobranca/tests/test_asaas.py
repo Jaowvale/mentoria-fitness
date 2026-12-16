@@ -1,0 +1,46 @@
+"""Falhas na conversa com o Asaas viram ErroAsaas, com mensagem clara."""
+
+import httpx
+import pytest
+
+from cobranca import servicos
+from cobranca.asaas import ClienteAsaas, ErroAsaas
+from cobranca.models import Assinatura
+
+pytestmark = pytest.mark.django_db
+
+
+def test_sem_chave_configurada_da_erro_claro(settings):
+    settings.ASAAS_API_KEY = ""
+
+    with pytest.raises(ErroAsaas, match="ASAAS_API_KEY"):
+        servicos.cliente_asaas()
+
+
+def test_internet_caindo_vira_erro_asaas():
+    def sem_conexao(requisicao):
+        raise httpx.ConnectError("sem rede", request=requisicao)
+
+    cliente = ClienteAsaas(
+        api_key="chave", base_url="https://x/v3", transport=httpx.MockTransport(sem_conexao)
+    )
+
+    with pytest.raises(ErroAsaas, match="conectar"):
+        cliente.remover_assinatura("sub_1")
+
+
+def test_falha_ao_buscar_link_nao_perde_a_assinatura(aluno, plano_basico, asaas_falso):
+    respostas_originais = asaas_falso.responder
+
+    def link_com_erro(requisicao):
+        if requisicao.url.path.endswith("/payments"):
+            return httpx.Response(500, json={})
+        return respostas_originais(requisicao)
+
+    asaas_falso.responder = link_com_erro
+
+    assinatura = servicos.assinar(aluno, plano_basico, "52998224725")
+
+    assert assinatura.asaas_id == "sub_novo"
+    assert assinatura.link_pagamento == ""
+    assert Assinatura.objects.count() == 1

@@ -62,6 +62,8 @@ class Assinatura(models.Model):
     )
     asaas_id = models.CharField("ID no Asaas", max_length=50, unique=True, null=True, blank=True)
     proximo_vencimento = models.DateField("próximo vencimento", null=True, blank=True)
+    # Página do Asaas onde o aluno paga (Pix, boleto ou cartão).
+    link_pagamento = models.URLField("link de pagamento", blank=True)
     criada_em = models.DateTimeField("criada em", auto_now_add=True)
 
     class Meta:
@@ -73,7 +75,25 @@ class Assinatura(models.Model):
 
 
 class EventoWebhook(models.Model):
-    evento_id = models.CharField(max_length=100, unique=True)
+    """Registro de cada aviso do Asaas já processado.
+
+    O Asaas pode mandar o mesmo evento mais de uma vez ("pelo menos uma vez").
+    Como `evento_id` é único, um evento repetido é reconhecido e ignorado.
+    Isso se chama *idempotência*: processar duas vezes dá o mesmo resultado
+    que processar uma.
+    """
+
+    evento_id = models.CharField("ID do evento no Asaas", max_length=100, unique=True)
+    tipo = models.CharField("tipo", max_length=60)
+    recebido_em = models.DateTimeField("recebido em", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "evento do Asaas"
+        verbose_name_plural = "eventos do Asaas"
+        ordering = ["-recebido_em"]
+
+    def __str__(self):
+        return f"{self.tipo} ({self.evento_id})"
 
 
 class Pagamento(models.Model):

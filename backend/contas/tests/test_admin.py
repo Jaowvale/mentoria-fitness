@@ -11,6 +11,7 @@ MODELOS_DO_PAINEL = [
     "cobranca.plano",
     "cobranca.assinatura",
     "cobranca.pagamento",
+    "cobranca.eventowebhook",
     "conteudo.sala",
     "conteudo.mensagem",
     "conteudo.exercicio",

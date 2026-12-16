@@ -28,12 +28,13 @@ class AlunoAdmin(UserAdmin):
     list_filter = ("is_active", "is_staff")
     search_fields = ("nome", "email", "telefone")
     ordering = ("nome",)
-    readonly_fields = ("criado_em", "last_login", "aceitou_termos_em")
+    readonly_fields = ("criado_em", "last_login", "aceitou_termos_em", "asaas_cliente_id")
 
     fieldsets = (
         (None, {"fields": ("email", "password")}),
         ("Dados pessoais", {"fields": ("nome", "telefone")}),
         ("LGPD", {"fields": ("aceitou_termos_em",)}),
+        ("Pagamento", {"fields": ("asaas_cliente_id",)}),
         (
             "Permissões",
             {"fields": ("is_active", "is_staff", "is_superuser", "groups", "user_permissions")},

@@ -27,6 +27,8 @@ from ninja.errors import HttpError
 from ninja.responses import Status
 from ninja.throttling import AnonRateThrottle
 
+from cobranca.asaas import ErroAsaas
+from cobranca.servicos import assinatura_em_andamento, cancelar_no_asaas
 from contas.auth import TokenAluno
 from contas.models import Aluno, Token
 from contas.schemas import (
@@ -119,7 +121,7 @@ def sair(request):
 
 @router.delete(
     "/eu",
-    response={204: None, 401: Erro},
+    response={204: None, 401: Erro, 502: Erro},
     auth=TokenAluno(),
 )
 def apagar_conta(request, dados: SenhaEntrada):
@@ -132,5 +134,17 @@ def apagar_conta(request, dados: SenhaEntrada):
     aluno = request.auth
     if not aluno.check_password(dados.senha):
         raise HttpError(401, "Senha incorreta.")
+
+    # Antes de apagar, encerra a cobrança no Asaas. Se o Asaas falhar, a conta
+    # NÃO é apagada: senão o aluno seguiria pagando sem ter mais conta.
+    assinatura = assinatura_em_andamento(aluno)
+    if assinatura is not None:
+        try:
+            cancelar_no_asaas(assinatura)
+        except ErroAsaas:
+            return Status(
+                502,
+                {"detail": "Não foi possível cancelar sua assinatura agora. Tente de novo."},
+            )
     aluno.delete()
     return Status(204, None)

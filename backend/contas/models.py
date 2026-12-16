@@ -63,6 +63,8 @@ class Aluno(AbstractBaseUser, PermissionsMixin):
     telefone = models.CharField("telefone para contato", max_length=20, blank=True)
     # LGPD: guarda quando o aluno aceitou o termo de consentimento.
     aceitou_termos_em = models.DateTimeField("aceitou os termos em", null=True, blank=True)
+    # ID do aluno como pagador no Asaas. O CPF fica só lá, não aqui (LGPD).
+    asaas_cliente_id = models.CharField("ID de cliente no Asaas", max_length=50, blank=True)
     is_active = models.BooleanField("ativo", default=True)
     is_staff = models.BooleanField("acesso ao painel", default=False)
     criado_em = models.DateTimeField("criado em", auto_now_add=True)
@@ -92,6 +94,16 @@ class Aluno(AbstractBaseUser, PermissionsMixin):
         super().set_password(raw_password)
         if self.pk:
             self.tokens.all().delete()
+
+    def pode_acessar(self, recurso) -> bool:
+        """Única porta de decisão de acesso. `recurso` é um `Recurso` ou uma `Sala`.
+
+        A regra mora em cobranca/acesso.py. O import fica aqui dentro para
+        evitar import circular: os modelos de cobranca dependem do Aluno.
+        """
+        from cobranca.acesso import pode_acessar
+
+        return pode_acessar(self, recurso)
 
 
 def _hash_token(chave: str) -> str:

@@ -58,18 +58,16 @@ def test_premium_acessa_tudo(aluno, plano_premium, criar_assinatura):
     assert all(aluno.pode_acessar(r) for r in Recurso)
 
 
-@pytest.mark.parametrize(
-    "status", [Assinatura.Status.PENDENTE, Assinatura.Status.CANCELADA]
-)
-def test_assinatura_pendente_ou_cancelada_nao_acessa(aluno, plano_premium, criar_assinatura, status):
+@pytest.mark.parametrize("status", [Assinatura.Status.PENDENTE, Assinatura.Status.CANCELADA])
+def test_assinatura_pendente_ou_cancelada_nao_acessa(
+    aluno, plano_premium, criar_assinatura, status
+):
     criar_assinatura(plano_premium, status=status)
 
     assert not aluno.pode_acessar(Recurso.BIBLIOTECA)
 
 
-def test_vencida_dentro_da_tolerancia_ainda_acessa(
-    aluno, plano_basico, criar_assinatura, settings
-):
+def test_vencida_dentro_da_tolerancia_ainda_acessa(aluno, plano_basico, criar_assinatura, settings):
     settings.DIAS_TOLERANCIA_ATRASO = 3
     assinatura = criar_assinatura(plano_basico, status=Assinatura.Status.VENCIDA)
     vencer_pagamento(assinatura, dias_atras=3)

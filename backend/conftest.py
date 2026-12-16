@@ -58,9 +58,7 @@ def criar_assinatura(aluno):
     """Fábrica: criar_assinatura(plano, status) devolve uma Assinatura do aluno."""
 
     def _criar(plano, status=Assinatura.Status.ATIVA, asaas_id="sub_teste"):
-        return Assinatura.objects.create(
-            aluno=aluno, plano=plano, status=status, asaas_id=asaas_id
-        )
+        return Assinatura.objects.create(aluno=aluno, plano=plano, status=status, asaas_id=asaas_id)
 
     return _criar
 

@@ -101,3 +101,21 @@ MAILERS = {
 
 # Validade do token de login do app (em dias).
 TOKEN_VALIDADE_DIAS = env.int("TOKEN_VALIDADE_DIAS", default=30)
+
+# Asaas (pagamentos). Sem a chave, o projeto sobe, mas assinar dá erro claro.
+ASAAS_API_KEY = env("ASAAS_API_KEY", default="")
+ASAAS_BASE_URL = env("ASAAS_BASE_URL", default="https://api-sandbox.asaas.com/v3")
+# Token que o Asaas manda no cabeçalho do webhook. Vazio = recusa todos os webhooks.
+ASAAS_WEBHOOK_TOKEN = env("ASAAS_WEBHOOK_TOKEN", default="")
+
+# Dias de atraso tolerados antes de bloquear o acesso.
+# PROVISÓRIO: valor ainda a definir com a instrutora.
+DIAS_TOLERANCIA_ATRASO = env.int("DIAS_TOLERANCIA_ATRASO", default=3)
+
+# Logs no terminal (erros do Asaas aparecem aqui).
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "loggers": {"cobranca": {"handlers": ["console"], "level": "INFO"}},
+}

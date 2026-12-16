@@ -12,6 +12,7 @@ A documentação interativa fica em /api/docs (gerada sozinha a partir dos schem
 from ninja import NinjaAPI
 from ninja.throttling import AnonRateThrottle, AuthRateThrottle
 
+from cobranca.api import router as cobranca_router
 from contas.api import router as contas_router
 
 # Limite geral de requisições; login e cadastro têm um limite mais baixo.
@@ -29,3 +30,4 @@ api = NinjaAPI(
 )
 
 api.add_router("/contas", contas_router)
+api.add_router("/cobranca", cobranca_router)
