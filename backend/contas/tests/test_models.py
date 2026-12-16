@@ -49,5 +49,14 @@ def test_token_de_aluno_inativo_nao_vale(aluno):
     assert Token.objects.aluno_do_token(chave) is None
 
 
+def test_trocar_senha_derruba_tokens_antigos(aluno):
+    chave = Token.objects.emitir(aluno)
+
+    aluno.set_password("NovaSenha#2026")
+    aluno.save()
+
+    assert Token.objects.aluno_do_token(chave) is None
+
+
 def test_token_inventado_nao_vale(aluno):
     assert Token.objects.aluno_do_token("chave-que-nao-existe") is None

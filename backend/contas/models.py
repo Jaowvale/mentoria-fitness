@@ -58,6 +58,12 @@ class Aluno(AbstractBaseUser, PermissionsMixin):
     def __str__(self):
         return f"{self.nome} <{self.email}>"
 
+    def set_password(self, raw_password):
+        """Trocar a senha desconecta o app em todos os aparelhos."""
+        super().set_password(raw_password)
+        if self.pk:
+            self.tokens.all().delete()
+
 
 def _hash_token(chave):
     return hashlib.sha256(chave.encode()).hexdigest()
@@ -83,6 +89,10 @@ class TokenManager(models.Manager):
             .first()
         )
         return token.aluno if token else None
+
+    def revogar(self, chave):
+        """Apaga o token (usado ao sair da conta)."""
+        self.filter(chave_hash=_hash_token(chave)).delete()
 
 
 class Token(models.Model):
