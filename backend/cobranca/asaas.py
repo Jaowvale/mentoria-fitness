@@ -25,6 +25,19 @@ class ErroAsaas(Exception):
     """Qualquer falha ao falar com o Asaas (fora do ar, chave errada, dado recusado)."""
 
 
+def _codigos_de_erro(resposta: httpx.Response) -> str:
+    """Só os códigos de erro (ex.: 'invalid_cpfCnpj').
+
+    A descrição do Asaas pode repetir dados do aluno, como o CPF, e log
+    não é lugar de dado pessoal (LGPD). O código basta para achar o problema.
+    """
+    try:
+        erros = resposta.json().get("errors") or []
+        return ", ".join(str(e.get("code", "?")) for e in erros) or "sem código"
+    except ValueError:
+        return "resposta sem JSON"
+
+
 class ClienteAsaas:
     def __init__(self, api_key: str, base_url: str, transport: httpx.BaseTransport | None = None):
         if not api_key:
@@ -45,13 +58,12 @@ class ClienteAsaas:
             raise ErroAsaas("Não foi possível conectar ao Asaas.") from erro
 
         if resposta.is_error:
-            # O corpo traz a explicação do Asaas (ex.: "CPF inválido"); vai só para o log.
             logger.error(
                 "Asaas recusou %s %s (%s): %s",
                 metodo,
                 caminho,
                 resposta.status_code,
-                resposta.text[:500],
+                _codigos_de_erro(resposta),
             )
             raise ErroAsaas(f"O Asaas respondeu com erro {resposta.status_code}.")
         return resposta.json()

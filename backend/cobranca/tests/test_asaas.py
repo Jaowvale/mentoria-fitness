@@ -29,6 +29,24 @@ def test_internet_caindo_vira_erro_asaas():
         cliente.remover_assinatura("sub_1")
 
 
+def test_erro_do_asaas_nao_vai_para_o_log_com_dados_pessoais(caplog):
+    def recusa(requisicao):
+        erro = {"code": "invalid_cpfCnpj", "description": "O CPF 52998224725 é inválido."}
+        return httpx.Response(400, json={"errors": [erro]})
+
+    cliente = ClienteAsaas(
+        api_key="chave", base_url="https://x/v3", transport=httpx.MockTransport(recusa)
+    )
+
+    with pytest.raises(ErroAsaas):
+        cliente.criar_cliente(
+            nome="Ana", cpf="52998224725", email="a@x.com", telefone="", referencia="aluno-1"
+        )
+
+    assert "invalid_cpfCnpj" in caplog.text
+    assert "52998224725" not in caplog.text
+
+
 def test_falha_ao_buscar_link_nao_perde_a_assinatura(aluno, plano_basico, asaas_falso):
     respostas_originais = asaas_falso.responder
 

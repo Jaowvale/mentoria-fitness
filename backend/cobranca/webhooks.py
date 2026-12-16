@@ -14,7 +14,7 @@ Qualquer outro evento é registrado e ignorado.
 
 import logging
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from django.db import IntegrityError, transaction
 
@@ -25,6 +25,9 @@ logger = logging.getLogger(__name__)
 EVENTOS_DE_COBRANCA_CRIADA = {"PAYMENT_CREATED", "PAYMENT_UPDATED"}
 EVENTOS_DE_PAGAMENTO_CONFIRMADO = {"PAYMENT_CONFIRMED", "PAYMENT_RECEIVED"}
 EVENTOS_DE_ASSINATURA_ENCERRADA = {"SUBSCRIPTION_DELETED", "SUBSCRIPTION_INACTIVATED"}
+
+# Erros que indicam evento malformado (campo faltando, data ou valor inválido).
+DADOS_INVALIDOS = (KeyError, TypeError, ValueError, InvalidOperation)
 
 
 def processar_evento(evento_id: str, tipo: str, pagamento: dict | None, assinatura: dict | None):
@@ -37,6 +40,12 @@ def processar_evento(evento_id: str, tipo: str, pagamento: dict | None, assinatu
     except IntegrityError:
         # evento_id já existe: o Asaas reenviou um evento que já processamos.
         return "repetido"
+    except DADOS_INVALIDOS:
+        # Campo faltando ou em formato estranho. Responder erro faria o Asaas
+        # reenviar sem parar até pausar a fila; então registra no log e segue.
+        # O atomic desfez tudo, inclusive o registro do evento.
+        logger.exception("Webhook %s (%s) com dados inválidos; ignorado.", tipo, evento_id)
+        return "erro: dados inválidos"
     logger.info("Webhook %s (%s): %s", tipo, evento_id, resultado)
     return resultado
 

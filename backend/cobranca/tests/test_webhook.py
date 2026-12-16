@@ -206,6 +206,23 @@ def test_evento_que_nao_usamos_e_aceito_e_ignorado(enviar, assinatura):
     assert assinatura.status == Assinatura.Status.PENDENTE
 
 
+def test_pagamento_com_dados_quebrados_nao_trava_a_fila(enviar, assinatura):
+    # Responder erro sempre faria o Asaas reenviar até pausar a fila inteira.
+    evento = evento_pagamento("PAYMENT_CONFIRMED", evento_id="evt_ruim")
+    del evento["payment"]["dueDate"]
+
+    resposta = enviar(evento)
+
+    assert resposta.status_code == 200
+    assert resposta.json()["resultado"].startswith("erro")
+    assinatura.refresh_from_db()
+    assert assinatura.status == Assinatura.Status.PENDENTE
+    # O próximo evento válido continua funcionando normalmente.
+    enviar(evento_pagamento("PAYMENT_CONFIRMED", evento_id="evt_bom"))
+    assinatura.refresh_from_db()
+    assert assinatura.status == Assinatura.Status.ATIVA
+
+
 def test_evento_sem_id_e_recusado(enviar, assinatura):
     evento = evento_pagamento("PAYMENT_CONFIRMED")
     del evento["id"]
