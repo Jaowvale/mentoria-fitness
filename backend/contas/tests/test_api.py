@@ -58,9 +58,7 @@ def test_cadastro_com_email_repetido_e_recusado(client, aluno):
 
 
 def test_cadastro_com_senha_fraca_e_recusado(client):
-    resposta = client.post(
-        CADASTRO, dados_cadastro(senha="123"), content_type="application/json"
-    )
+    resposta = client.post(CADASTRO, dados_cadastro(senha="123"), content_type="application/json")
 
     assert resposta.status_code == 400
     assert not Aluno.objects.exists()
@@ -156,9 +154,7 @@ def test_sair_invalida_o_token(client, token, auth):
 
 
 def test_apagar_conta_remove_aluno(client, aluno, auth):
-    resposta = client.delete(
-        EU, {"senha": SENHA_PADRAO}, content_type="application/json", **auth
-    )
+    resposta = client.delete(EU, {"senha": SENHA_PADRAO}, content_type="application/json", **auth)
 
     assert resposta.status_code == 204
     assert not Aluno.objects.filter(pk=aluno.pk).exists()
