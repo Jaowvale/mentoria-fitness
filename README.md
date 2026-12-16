@@ -74,12 +74,38 @@ Dentro de `backend/`:
 | POST | `/api/contas/sair` | Invalida o token atual |
 | DELETE | `/api/contas/eu` | Apaga a conta (LGPD), pedindo a senha |
 
-O app envia o token no cabeçalho `Authorization: Bearer <token>`. No banco fica só o hash do token, que vence em 30 dias e é invalidado ao sair ou trocar a senha. Login e cadastro aceitam até 10 tentativas por minuto.
+O app envia o token no cabeçalho `Authorization: Bearer <token>`. No banco fica só o hash do token, que vence em 30 dias e é invalidado ao sair ou trocar a senha. Login e cadastro aceitam até 10 tentativas por minuto. Apagar a conta cancela antes a assinatura no Asaas.
+
+## Cobrança (Asaas)
+
+| Método | Rota | O que faz |
+| --- | --- | --- |
+| GET | `/api/cobranca/planos` | Lista os planos (sem login) |
+| POST | `/api/cobranca/assinar` | Cria a assinatura no Asaas e devolve o link de pagamento |
+| GET | `/api/cobranca/minha-assinatura` | Plano, status e link de pagamento do aluno |
+| POST | `/api/cobranca/cancelar` | Pede o cancelamento ao Asaas |
+| POST | `/api/cobranca/webhook/asaas` | Recebe os avisos do Asaas (protegido por token) |
+
+Como funciona:
+
+1. O aluno escolhe o plano e informa o CPF (exigido pelo Asaas). O CPF vai direto ao Asaas e **não é guardado** no nosso banco.
+2. O backend cria o cliente e a assinatura mensal no Asaas e devolve o link da página de pagamento (Pix, boleto ou cartão). O pagamento acontece fora do app.
+3. O Asaas avisa por **webhook** quando a cobrança é criada, paga, vence ou a assinatura é cancelada. **Só os webhooks mudam o status da assinatura.**
+4. Eventos repetidos são ignorados (o `id` de cada evento fica salvo em `EventoWebhook`).
+
+**Regra de acesso:** `aluno.pode_acessar(recurso)` (em `cobranca/acesso.py`) é o único lugar que decide o que cada aluno pode usar. Assinatura vencida continua liberada por `DIAS_TOLERANCIA_ATRASO` dias (provisório: 3).
+
+### Configurar o sandbox do Asaas
+
+1. Crie uma conta em https://sandbox.asaas.com (dinheiro de mentira).
+2. Em Integrações → Chaves de API, gere uma chave e coloque em `ASAAS_API_KEY` no `.env`.
+3. Invente um token longo e aleatório para `ASAAS_WEBHOOK_TOKEN` no `.env`.
+4. Para receber webhooks no seu PC, o Asaas precisa de um endereço público (ex.: um túnel como o Cloudflare Tunnel). Cadastre `https://<endereço>/api/cobranca/webhook/asaas` em Integrações → Webhooks, com o mesmo token.
 
 ## Cronograma do MVP
 
 1. ✅ Projeto Django, usuário personalizado, modelos, login por e-mail, Django Admin, Docker Compose
-2. Asaas (sandbox), webhooks e regra de acesso por plano
+2. ✅ Asaas (sandbox), webhooks e regra de acesso por plano
 3. Bunny Stream, biblioteca e treinos no app
 4. Chat privado e salas de grupo
 5. Agenda de mentorias e lembretes por e-mail
