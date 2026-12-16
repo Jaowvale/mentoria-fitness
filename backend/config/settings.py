@@ -4,6 +4,7 @@ Todos os segredos e valores que mudam entre ambientes vêm do arquivo .env
 (veja .env.example na raiz do repositório).
 """
 
+import os
 from pathlib import Path
 
 import environ
@@ -103,7 +104,9 @@ MAILERS = {
 TOKEN_VALIDADE_DIAS = env.int("TOKEN_VALIDADE_DIAS", default=30)
 
 # Asaas (pagamentos). Sem a chave, o projeto sobe, mas assinar dá erro claro.
-ASAAS_API_KEY = env("ASAAS_API_KEY", default="")
+# Lida direto de os.environ: as chaves do Asaas começam com "$", e o env() do
+# django-environ trata "$NOME" como "use o valor da variável NOME" (e devolveria vazio).
+ASAAS_API_KEY = os.environ.get("ASAAS_API_KEY", "").strip()
 ASAAS_BASE_URL = env("ASAAS_BASE_URL", default="https://api-sandbox.asaas.com/v3")
 # Token que o Asaas manda no cabeçalho do webhook. Vazio = recusa todos os webhooks.
 ASAAS_WEBHOOK_TOKEN = env("ASAAS_WEBHOOK_TOKEN", default="")
