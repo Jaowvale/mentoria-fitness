@@ -78,7 +78,7 @@ Por que não `flet run --web`: o servidor do Flet manda o cabeçalho `Cross-Orig
 Dentro de `backend/` ou de `app/` (cada um tem os próprios testes):
 
 ```powershell
-..\.venv\Scripts\python -m pytest --cov   # testes com cobertura
+..\.venv\Scripts\python -m pytest --cov   # testes com cobertura (no backend, -n 4 usa 4 núcleos)
 ..\.venv\Scripts\ruff format .           # formatação
 ..\.venv\Scripts\ruff check .            # lint
 ```
@@ -164,6 +164,8 @@ Com essas opções, o player só abre dentro de uma página: um pedido sem o cab
 | GET | `/api/mentoria/conversas` | Todas as conversas (só a instrutora) |
 | GET | `/api/mentoria/conversas/{id}/mensagens` | Histórico em páginas (`antes_de` busca as anteriores) |
 | POST | `/api/mentoria/conversas/{id}/mensagens` | Envia (até 30 por minuto) |
+| POST | `/api/mentoria/conversas/{id}/fotos` | Envia uma foto, com ou sem legenda (até 10 por minuto) |
+| GET | `/api/mentoria/mensagens/{id}/foto` | A foto de uma mensagem |
 | POST | `/api/mentoria/conversas/{id}/lida` | Marca as recebidas como lidas |
 | POST | `/api/mentoria/conversas/{id}/resolver` | Encerra o assunto (só a instrutora) |
 | WS | `/ws/mentoria/` | Avisa na hora: mensagem nova, mensagem lida e mensagem de sala |
@@ -174,6 +176,15 @@ Como funciona:
 2. O aviso sai depois que o banco confirma e passa pelo Redis (Django Channels). Com o Redis fora do ar, a mensagem é salva do mesmo jeito e aparece ao abrir a tela.
 3. O token vai no cabeçalho `Authorization`, nunca no endereço. O acesso é conferido ao conectar **e a cada aviso**: quem perde o plano ou sai da conta para de receber na hora.
 4. O app reconecta sozinho, com espera crescente, e recarrega o que perdeu.
+
+### Fotos no chat
+
+- Entram JPG, PNG e WebP de até 10 MB. O backend **desenha a imagem de novo** em JPEG (até 1600 px): arquivo disfarçado não passa, e localização (GPS) e dados do celular somem.
+- Não existe endereço público para as fotos. Elas saem só pela API, com login, para o dono da conversa e a instrutora.
+- Apagar a conta apaga também os arquivos.
+- Na versão web, a foto passa antes por uma pasta temporária do servidor do app, com um link assinado que vale 2 minutos, e é apagada assim que o app a lê.
+
+No deploy: limitar o tamanho do corpo dos pedidos no proxy, guardar `backend/media/` num armazenamento privado e, se o app rodar em mais de um processo, definir a mesma `FLET_SECRET_KEY` para todos.
 
 ### Comunidade (salas de grupo)
 
@@ -195,6 +206,6 @@ O `manage.py runserver` ainda serve para a API e o painel, mas sem o chat ao viv
 1. ✅ Projeto Django, usuário personalizado, modelos, login por e-mail, Django Admin, Docker Compose
 2. ✅ Asaas (sandbox), webhooks e regra de acesso por plano
 3. ✅ Bunny Stream, biblioteca e treinos no app, com o vídeo tocando dentro dele
-4. 🔶 Chat privado ✅ e salas de grupo ✅ (foto no chat e check-in a fazer)
+4. 🔶 Chat privado ✅ e salas de grupo ✅ com foto no chat ✅ (check-in semanal a fazer)
 5. Agenda de mentorias e lembretes por e-mail
 6. Deploy, termos de uso e LGPD, turma piloto
