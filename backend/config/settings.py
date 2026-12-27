@@ -103,7 +103,9 @@ REDIS_URL = env("REDIS_URL", default="redis://127.0.0.1:6379/0")
 CHANNEL_LAYERS = {
     "default": {
         "BACKEND": "channels_redis.core.RedisChannelLayer",
-        "CONFIG": {"hosts": [REDIS_URL]},
+        # O Channels espera avisos em rodadas de 5 s, e o cliente do Redis desiste também
+        # em 5 s: sem aumentar este limite, toda conversa parada perderia a ligação.
+        "CONFIG": {"hosts": [{"address": REDIS_URL, "socket_timeout": 15}]},
     }
 }
 

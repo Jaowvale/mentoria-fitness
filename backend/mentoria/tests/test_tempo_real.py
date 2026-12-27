@@ -202,3 +202,15 @@ def test_mensagem_e_salva_mesmo_com_o_aviso_fora_do_ar(
 
     assert resposta.status_code == 201
     assert conversa.mensagens.count() == 1
+
+
+def test_conversa_parada_nao_derruba_a_ligacao():
+    """O Channels espera avisos em rodadas de alguns segundos. Se o Redis desistir
+    antes do fim da rodada, a ligação cai a cada silêncio."""
+    from channels_redis.core import RedisChannelLayer
+
+    from config import settings as configuracao_real
+
+    (servidor,) = configuracao_real.CHANNEL_LAYERS["default"]["CONFIG"]["hosts"]
+
+    assert servidor["socket_timeout"] > RedisChannelLayer.brpop_timeout
