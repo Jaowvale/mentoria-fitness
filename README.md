@@ -154,6 +154,8 @@ Todas pedem login e plano (`pode_acessar`), com 401 e 403. Ficha de outra pessoa
 
 Configuração: preencha as variáveis `BUNNY_*` do `backend/.env` (veja os comentários no `backend/.env.example`) e, em Security na biblioteca, ligue **Embed view token authentication** e **CDN token authentication** (sem a segunda, o arquivo do vídeo abre sem token) e desligue **Enable direct play** (entrega o vídeo a quem souber o ID).
 
+Com essas opções, o player só abre dentro de uma página: um pedido sem o cabeçalho `Referer` recebe 403, mesmo com o link assinado. Na web o navegador manda esse cabeçalho sozinho; na versão Android/iOS, o WebView vai precisar carregar o player dentro de um HTML com `base_url`.
+
 ## Cronograma do MVP
 
 1. ✅ Projeto Django, usuário personalizado, modelos, login por e-mail, Django Admin, Docker Compose
