@@ -10,6 +10,7 @@ Rotas (como endereços de páginas):
     /mentoria               Chat            -> /mentoria/checkin       check-in da semana
     /comunidade             Salas de grupo  -> /comunidade/3           sala 3
     /planos                 Planos e pagamento (aberta pelo Início)
+    /mentorias              Mentorias ao vivo (aberta pelo Início)
 
 A instrutora tem outras telas principais:
     /conversas              Conversas       -> /conversas/4            conversa 4
@@ -36,6 +37,7 @@ from mentoria_app.telas import (
     exercicio,
     ficha,
     inicio,
+    mentorias,
     planos,
     sala,
     treinos,
@@ -45,6 +47,7 @@ ROTAS_PUBLICAS = {"/": entrar.tela, "/cadastro": cadastro.tela}
 TELAS = {
     "/inicio": inicio.tela,
     "/planos": planos.tela,
+    "/mentorias": mentorias.tela,
     "/biblioteca": biblioteca.tela,
     "/biblioteca/{exercicio_id}": exercicio.tela,
     "/treinos": treinos.tela,

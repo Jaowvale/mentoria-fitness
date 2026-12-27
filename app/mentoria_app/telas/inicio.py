@@ -1,19 +1,13 @@
-"""Tela 3: Início. Seu treino, próxima mentoria, avisos e mensagens novas.
-
-A mentoria ainda usa dados de EXEMPLO (veja exemplos.py) e mostra o selo "exemplo".
-Todo o resto já vem do backend.
-"""
+"""Tela 3: Início. Seu treino, próxima mentoria, avisos e mensagens novas."""
 
 import asyncio
 
 import flet as ft
 
-from mentoria_app import exemplos, formatacao
+from mentoria_app import formatacao
 from mentoria_app.api import ErroApi
-from mentoria_app.telas import checkin, treinos
+from mentoria_app.telas import checkin, mentorias, treinos
 from mentoria_app.telas import componentes as c
-
-EXEMPLO = "exemplo"
 
 
 def tela(app) -> ft.View:
@@ -86,6 +80,8 @@ def tela(app) -> ft.View:
 
     lembrete, carregar_lembrete = _lembrete_do_checkin(app)
     app.page.run_task(carregar_lembrete)
+    proxima_mentoria, carregar_mentoria = _proxima_mentoria(app)
+    app.page.run_task(carregar_mentoria)
 
     async def ir_para_planos(_=None):
         await app.ir("/planos")
@@ -93,7 +89,6 @@ def tela(app) -> ft.View:
     async def sair(_=None):
         await app.sair()
 
-    mentoria = exemplos.PROXIMA_MENTORIA
     return c.tela(
         "/inicio",
         "Início",
@@ -103,11 +98,7 @@ def tela(app) -> ft.View:
             lembrete,
             ft.Text("Seu treino", size=16, weight=ft.FontWeight.BOLD),
             treino_do_aluno,
-            c.cartao(
-                "Próxima mentoria",
-                [ft.Text(f"{mentoria['titulo']} · {mentoria['quando']}")],
-                etiqueta=EXEMPLO,
-            ),
+            proxima_mentoria,
             c.cartao(
                 "Avisos da instrutora",
                 [avisos],
@@ -146,6 +137,28 @@ def _lembrete_do_checkin(app) -> tuple:
         app.page.update()
 
     return cartao, carregar
+
+
+def _proxima_mentoria(app) -> tuple:
+    """(cartão, função que carrega) da mentoria ao vivo mais perto."""
+    linhas = ft.Column([ft.Text("Carregando...")], spacing=4)
+
+    async def abrir(_=None):
+        await app.ir(mentorias.ROTA)
+
+    async def carregar():
+        try:
+            proximas = (await asyncio.to_thread(app.cliente.mentorias))["proximas"]
+        except ErroApi as falha:
+            linhas.controls = [ft.Text(str(falha))]
+        else:
+            linhas.controls = (
+                mentorias.resumo(proximas[0]) if proximas else [ft.Text(mentorias.SEM_MENTORIAS)]
+            )
+        app.page.update()
+
+    botao = ft.TextButton("Ver a agenda", on_click=abrir)
+    return c.cartao("Próxima mentoria ao vivo", [linhas, botao]), carregar
 
 
 def _resumo_da_assinatura(assinatura: dict | None) -> str:

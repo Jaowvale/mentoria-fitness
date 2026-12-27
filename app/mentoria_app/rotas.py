@@ -11,6 +11,7 @@ import re
 MAES = {
     "/inicio": None,
     "/planos": "/inicio",
+    "/mentorias": "/inicio",
     "/biblioteca": None,
     "/biblioteca/{exercicio_id}": "/biblioteca",
     "/treinos": None,
@@ -26,7 +27,7 @@ MAES = {
 }
 
 # Só organiza as telas. Quem protege os dados é o backend.
-SO_DO_ALUNO = {"/inicio", "/planos", "/mentoria", "/mentoria/checkin"}
+SO_DO_ALUNO = {"/inicio", "/planos", "/mentorias", "/mentoria", "/mentoria/checkin"}
 SO_DA_INSTRUTORA = {
     "/conversas",
     "/conversas/{conversa_id}",

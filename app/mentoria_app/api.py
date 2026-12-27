@@ -173,6 +173,21 @@ class ClienteApi:
         """Os últimos, do mais novo para o mais antigo."""
         return self._pedir("GET", f"/mentoria/conversas/{conversa_id}/checkins")
 
+    # Mentorias ao vivo
+
+    def mentorias(self) -> dict:
+        """{"proximas": [...], "gravacoes": [...]}. O link só vem perto da hora."""
+        return self._pedir("GET", "/mentorias")
+
+    def participar(self, mentoria_id: int) -> None:
+        self._pedir("POST", f"/mentorias/{mentoria_id}/inscricao")
+
+    def desistir(self, mentoria_id: int) -> None:
+        self._pedir("DELETE", f"/mentorias/{mentoria_id}/inscricao")
+
+    def marcar_presenca(self, mentoria_id: int) -> None:
+        self._pedir("POST", f"/mentorias/{mentoria_id}/entrar")
+
     # Comunidade
 
     def salas(self) -> list[dict]:

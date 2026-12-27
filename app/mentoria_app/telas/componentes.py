@@ -150,7 +150,7 @@ def carregando() -> ft.ProgressRing:
 
 
 def cartao(titulo: str, conteudo: list, etiqueta: str | None = None) -> ft.Card:
-    """Cartão com título. `etiqueta` mostra um selo pequeno, ex.: "exemplo"."""
+    """Cartão com título. `etiqueta` mostra um selo pequeno, ex.: "inscrição feita"."""
     cabecalho = [ft.Text(titulo, size=16, weight=ft.FontWeight.BOLD, expand=True)]
     if etiqueta:
         cabecalho.append(selo(etiqueta))

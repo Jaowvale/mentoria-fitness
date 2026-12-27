@@ -10,6 +10,8 @@ STATUS_PARA_O_ALUNO = {
     "cancelada": "Cancelada",
 }
 
+DIAS_DA_SEMANA = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"]
+
 
 def preco(valor: str) -> str:
     """'1200.00' -> 'R$ 1.200,00'. Decimal evita erros de arredondamento com dinheiro."""
@@ -72,6 +74,15 @@ def dia(quando: str, hoje: date | None = None) -> str:
     if momento.date() == hoje - timedelta(days=1):
         return "Ontem"
     return f"{momento:%d/%m/%Y}"
+
+
+def quando(inicio: str, hoje: date | None = None) -> str:
+    """Um horário que ainda vai chegar: 'Hoje às 19:00' ou 'Quinta, 31/12 às 19:00'."""
+    momento = datetime.fromisoformat(inicio)
+    hoje = hoje or datetime.now(momento.tzinfo).date()
+    perto = {hoje: "Hoje", hoje + timedelta(days=1): "Amanhã"}
+    por_extenso = f"{DIAS_DA_SEMANA[momento.weekday()]}, {momento:%d/%m}"
+    return f"{perto.get(momento.date(), por_extenso)} às {momento:%H:%M}"
 
 
 def dia_ou_hora(quando: str) -> str:
