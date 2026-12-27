@@ -33,7 +33,7 @@ Pré-requisitos: Python 3.12+ e Docker Desktop.
 
 ```powershell
 # 1. Variáveis de ambiente: copie e preencha DJANGO_SECRET_KEY
-copy .env.example .env
+copy backend\.env.example backend\.env
 
 # 2. Banco e Redis
 docker compose up -d
@@ -98,8 +98,8 @@ Como funciona:
 ### Configurar o sandbox do Asaas
 
 1. Crie uma conta em https://sandbox.asaas.com (dinheiro de mentira).
-2. Em Integrações → Chaves de API, gere uma chave e coloque em `ASAAS_API_KEY` no `.env`.
-3. Invente um token longo e aleatório para `ASAAS_WEBHOOK_TOKEN` no `.env`.
+2. Em Integrações → Chaves de API, gere uma chave e coloque em `ASAAS_API_KEY` no `backend/.env`.
+3. Invente um token longo e aleatório para `ASAAS_WEBHOOK_TOKEN` no `backend/.env`.
 4. Para receber webhooks no seu PC, o Asaas precisa de um endereço público (ex.: um túnel como o Cloudflare Tunnel). Cadastre `https://<endereço>/api/cobranca/webhook/asaas` em Integrações → Webhooks, com o mesmo token.
 
 ## Cronograma do MVP

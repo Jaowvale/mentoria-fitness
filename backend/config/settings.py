@@ -1,7 +1,11 @@
 """Configurações do projeto.
 
-Todos os segredos e valores que mudam entre ambientes vêm do arquivo .env
-(veja .env.example na raiz do repositório).
+Todos os segredos e valores que mudam entre ambientes vêm do arquivo backend/.env
+(veja backend/.env.example).
+
+O .env fica em backend/ e não na raiz de propósito: o Docker Compose lê sozinho o
+.env da pasta dele e trata "$NOME" como variável, o que imprimia a chave do Asaas
+(que começa com "$") nos avisos do terminal.
 """
 
 import os
@@ -16,7 +20,7 @@ env = environ.Env(
     DJANGO_DEBUG=(bool, False),
     DJANGO_ALLOWED_HOSTS=(list, []),
 )
-environ.Env.read_env(RAIZ_REPOSITORIO / ".env")
+environ.Env.read_env(BASE_DIR / ".env")
 
 # Sem valor padrão: o projeto não sobe se faltar a chave.
 SECRET_KEY = env("DJANGO_SECRET_KEY")

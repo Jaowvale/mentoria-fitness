@@ -1,5 +1,6 @@
 # Serviços de apoio para o ambiente local: banco e Redis.
 # O Django roda fora do Docker, direto no ambiente virtual.
+# Não crie um .env nesta pasta: o Compose o leria sozinho. O do Django fica em backend/.env.
 services:
   postgres:
     image: postgres:17
