@@ -1,59 +1,15 @@
-"""Tempo real: quem consegue ouvir e o que chega para cada um.
-
-`Aparelho` faz o papel do celular: conecta, espera e confere. (O pacote de testes
-do Channels faria isso, mas exige instalar outro servidor, o Daphne.)
-"""
-
-import json
+"""Tempo real: quem consegue ouvir e o que chega para cada um."""
 
 import pytest
 from asgiref.sync import async_to_sync, sync_to_async
-from asgiref.testing import ApplicationCommunicator
 
 from cobranca.models import Assinatura
-from config.asgi import application
 from contas.models import Aluno, Token
 from mentoria import servicos
 from mentoria.models import Conversa
+from mentoria.tests.aparelho import Aparelho
 
 pytestmark = pytest.mark.django_db
-
-ENDERECO = "/ws/mentoria/"
-
-
-@pytest.fixture(autouse=True)
-def manter_conexao_do_teste(monkeypatch):
-    """O Channels fecha conexões "velhas" do banco a cada uso, o que desfaria o
-    isolamento do teste (cada teste roda dentro de uma transação aberta)."""
-    monkeypatch.setattr("channels.db.close_old_connections", lambda **_: None)
-
-
-class Aparelho(ApplicationCommunicator):
-    def __init__(self, token=None, na_url=""):
-        cabecalhos = [(b"authorization", f"Bearer {token}".encode())] if token else []
-        super().__init__(
-            application,
-            {
-                "type": "websocket",
-                "path": ENDERECO,
-                "query_string": na_url.encode(),
-                "headers": cabecalhos,
-                "subprotocols": [],
-            },
-        )
-
-    async def conectar(self) -> bool:
-        await self.send_input({"type": "websocket.connect"})
-        return (await self.receive_output())["type"] == "websocket.accept"
-
-    async def proximo_aviso(self) -> dict:
-        saida = await self.receive_output()
-        assert saida["type"] == "websocket.send", saida
-        return json.loads(saida["text"])
-
-    async def desconectar(self):
-        await self.send_input({"type": "websocket.disconnect", "code": 1000})
-        await self.wait()
 
 
 @pytest.fixture
@@ -89,9 +45,45 @@ def test_token_na_url_nao_vale(aluno_premium, token):
     async_to_sync(cenario)()
 
 
-def test_plano_basico_nao_conecta(aluno_basico, token):
+def test_sem_plano_nenhum_nao_conecta(aluno, token):
     async def cenario():
         assert await Aparelho(token).conectar() is False
+
+    async_to_sync(cenario)()
+
+
+def test_plano_basico_conecta_pelas_salas_mas_nao_recebe_o_chat_privado(
+    aluno_basico, instrutora, token, escrever
+):
+    """Ex.: era Premium, conversou com a instrutora e baixou para o Básico."""
+    antiga = Conversa.objects.create(aluno=aluno_basico)
+
+    async def cenario():
+        do_aluno = Aparelho(token)
+        assert await do_aluno.conectar()
+
+        await escrever(antiga, instrutora, "Só para o Premium")
+
+        assert await do_aluno.receive_nothing()
+        await do_aluno.desconectar()
+
+    async_to_sync(cenario)()
+
+
+def test_quem_vira_premium_com_o_app_aberto_ja_recebe_o_chat(
+    aluno_basico, plano_premium, instrutora, token, escrever
+):
+    conversa = Conversa.objects.create(aluno=aluno_basico)
+
+    async def cenario():
+        do_aluno = Aparelho(token)
+        assert await do_aluno.conectar()
+
+        await sync_to_async(aluno_basico.assinaturas.update)(plano=plano_premium)
+        await escrever(conversa, instrutora, "Bem-vinda ao Premium")
+
+        assert (await do_aluno.proximo_aviso())["mensagem"]["texto"] == "Bem-vinda ao Premium"
+        await do_aluno.desconectar()
 
     async_to_sync(cenario)()
 

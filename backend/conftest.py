@@ -105,6 +105,13 @@ def canais_na_memoria(settings):
     settings.CHANNEL_LAYERS = {"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}
 
 
+@pytest.fixture(autouse=True)
+def manter_conexao_do_teste(monkeypatch):
+    """O Channels fecha conexões "velhas" do banco a cada uso, o que desfaria o
+    isolamento do teste (cada teste roda dentro de uma transação aberta)."""
+    monkeypatch.setattr("channels.db.close_old_connections", lambda **_: None)
+
+
 class AsaasFalso:
     """Imita a API do Asaas nos testes: nada sai do computador.
 
