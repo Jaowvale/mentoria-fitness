@@ -30,3 +30,14 @@ def test_nao_lembra_quem_ja_respondeu(aluno_premium, mailoutbox):
 
 def test_nao_lembra_quem_nao_tem_o_chat_nem_a_instrutora(aluno_basico, instrutora, mailoutbox):
     assert lembretes.lembrar_do_checkin() == 0
+
+
+def test_falha_no_envio_nao_derruba_a_tarefa_nem_expoe_o_email(aluno_premium, monkeypatch, caplog):
+    def falhar(aluno, *_):
+        raise OSError(f"recusado: {aluno.email}")
+
+    monkeypatch.setattr(lembretes, "enviar_email", falhar)
+
+    assert lembretes.lembrar_do_checkin() == 0
+    assert "OSError" in caplog.text
+    assert aluno_premium.email not in caplog.text

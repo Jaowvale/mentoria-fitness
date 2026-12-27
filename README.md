@@ -56,6 +56,15 @@ cd backend
 ..\.venv\Scripts\python -m uvicorn config.asgi:application --port 8000 --reload
 ```
 
+Para os lembretes por e-mail, mais dois terminais, também em `backend/`:
+
+```powershell
+..\.venv\Scripts\python -m celery -A config worker --pool=solo --loglevel=info
+..\.venv\Scripts\python -m celery -A config beat --loglevel=info
+```
+
+O `--pool=solo` é por causa do Windows. O worker não recarrega sozinho: reinicie depois de mudar o código.
+
 - Painel da instrutora: http://127.0.0.1:8000/admin/
 - Documentação da API: http://127.0.0.1:8000/api/docs
 
@@ -69,7 +78,7 @@ cd app
 ..\.venv\Scripts\python -m uvicorn servidor:app --port 8550 --reload
 ```
 
-Abra http://127.0.0.1:8550. O app procura a API em `http://127.0.0.1:8000/api`; para outro endereço, defina `MENTORIA_API_URL`. No Início, só a próxima mentoria ainda é dado de exemplo (com o selo "exemplo").
+Abra http://127.0.0.1:8550. O app procura a API em `http://127.0.0.1:8000/api`; para outro endereço, defina `MENTORIA_API_URL`.
 
 Por que não `flet run --web`: o servidor do Flet manda o cabeçalho `Cross-Origin-Embedder-Policy: require-corp`, que faz o navegador bloquear o player do Bunny (vídeo em branco). O `servidor.py` serve o mesmo app sem esse cabeçalho.
 
@@ -210,6 +219,21 @@ No deploy: limitar o tamanho do corpo dos pedidos no proxy, guardar `backend/med
 - Os colegas veem só o primeiro nome e a inicial ("Ana S."). E-mail e telefone nunca saem na API das salas.
 - A instrutora cria salas, fixa avisos e apaga mensagens pelo painel. O texto de uma mensagem publicada não pode ser alterado.
 
+## Mentorias ao vivo e lembretes
+
+| Método | Rota | O que faz |
+| --- | --- | --- |
+| GET | `/api/mentorias` | Próximas mentorias e gravações |
+| POST | `/api/mentorias/{id}/inscricao` | Participar |
+| DELETE | `/api/mentorias/{id}/inscricao` | Desistir (até o início) |
+| POST | `/api/mentorias/{id}/entrar` | Marca a presença |
+
+- A instrutora marca a mentoria no painel e cola o link do Google Meet (só `https`).
+- O link só sai na API para quem tem o plano, se inscreveu e está a 15 minutos ou menos do início. Ele não vai no e-mail.
+- **Lembretes** (Celery): na véspera e uma hora antes. A tarefa roda a cada 5 minutos e procura quem ainda não foi avisado; a inscrição guarda para qual horário o aviso saiu, então mudar a data avisa de novo e rodar duas vezes não repete.
+- Aos domingos, às 18h, sai um e-mail para quem ainda não fez o check-in da semana.
+- Sem `EMAIL_HOST` no `backend/.env`, os e-mails só aparecem no terminal do worker. No deploy, preencha as variáveis `EMAIL_*` e `APP_URL`, e rode **um** beat só.
+
 O `manage.py runserver` ainda serve para a API e o painel, mas sem o chat ao vivo.
 
 ## Cronograma do MVP
@@ -218,5 +242,5 @@ O `manage.py runserver` ainda serve para a API e o painel, mas sem o chat ao viv
 2. ✅ Asaas (sandbox), webhooks e regra de acesso por plano
 3. ✅ Bunny Stream, biblioteca e treinos no app, com o vídeo tocando dentro dele
 4. ✅ Chat privado com foto, salas de grupo e check-in semanal
-5. Agenda de mentorias e lembretes por e-mail
+5. ✅ Agenda de mentorias e lembretes por e-mail
 6. Deploy, termos de uso e LGPD, turma piloto

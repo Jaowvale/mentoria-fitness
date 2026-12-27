@@ -21,7 +21,7 @@ INSCRICAO_FEITA = "inscrição feita"
 PARTICIPAR = "Quero participar"
 DESISTIR = "Cancelar inscrição"
 ENTRAR = "Entrar ao vivo"
-QUANDO_ABRE = "O botão para entrar aparece aqui 15 minutos antes. Avisaremos também por e-mail."
+QUANDO_ABRE = "O botão para entrar aparece aqui 15 minutos antes."
 
 
 def tela(app) -> ft.View:
