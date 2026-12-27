@@ -7,6 +7,7 @@ import flet as ft
 
 from mentoria_app import historico
 from mentoria_app.api import ErroApi
+from mentoria_app.telas import checkin
 from mentoria_app.telas import componentes as c
 from mentoria_app.telas.bate_papo import BatePapo, balao
 from mentoria_app.telas.seletor_de_foto import SeletorDeFoto
@@ -43,10 +44,21 @@ class _Conversa(BatePapo):
         self.foto: bytes | None = None  # escolhida, esperando o "Enviar"
         self.fotos: dict[int, ft.Container] = {}  # id da mensagem -> quadro da foto
         self.previa_da_foto = ft.Container(visible=False)
-        super().__init__(app, rota, titulo, menu, acoes=[self.resolver])
+        super().__init__(
+            app, rota, titulo, menu, acoes=[self._botao_do_checkin(app, rota), self.resolver]
+        )
         self.seletor = SeletorDeFoto(app, self.ao_escolher_foto, self.ao_falhar_foto)
         self.escrever.controls = [self.seletor.botao, *self.escrever.controls]
         self.acima_do_campo.controls = [self.previa_da_foto]
+
+    @staticmethod
+    def _botao_do_checkin(app, rota: str) -> ft.IconButton:
+        destino = f"{rota}/checkins" if app.instrutora else checkin.ROTA
+
+        async def abrir(_=None):
+            await app.ir(destino)
+
+        return ft.IconButton(ft.Icons.EVENT_NOTE, tooltip="Check-ins da semana", on_click=abrir)
 
     async def buscar(self, antes_de: int | None = None) -> dict:
         if self.conversa_id is None:

@@ -85,3 +85,9 @@ def mensagens_novas(total: int) -> str:
         return "Nenhuma mensagem nova."
     palavras = "mensagem nova" if total == 1 else "mensagens novas"
     return f"Você tem {total} {palavras} da instrutora."
+
+
+def semana(segunda: str) -> str:
+    """'2026-12-28' -> '28/12 a 03/01'."""
+    inicio = date.fromisoformat(segunda)
+    return f"{inicio:%d/%m} a {inicio + timedelta(days=6):%d/%m}"

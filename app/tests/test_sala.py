@@ -137,6 +137,7 @@ def test_inicio_mostra_os_avisos_de_verdade():
             {"id": 1, "sala_id": 3, "sala": "Turma geral", "texto": "Fecha às 18h"}
         ],
         "/api/mentoria/conversa": {"id": 4, "status": "aberta", "nao_lidas": 0},
+        "/api/mentoria/checkin": {"semana": "2026-12-21", "feito": True, "conversa_id": 4},
         "/api/conteudo/treinos": [],
     }
     app, view = _montar(inicio, lambda r: httpx.Response(200, json=respostas.get(r.url.path)))

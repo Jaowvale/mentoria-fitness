@@ -7,12 +7,13 @@ Rotas (como endereços de páginas):
     /biblioteca             Biblioteca      -> /biblioteca/7           exercício 7
     /treinos                Meus treinos    -> /treinos/5              ficha 5
                                             -> /treinos/5/exercicio/7  exercício 7
-    /mentoria               Chat com a instrutora
+    /mentoria               Chat            -> /mentoria/checkin       check-in da semana
     /comunidade             Salas de grupo  -> /comunidade/3           sala 3
     /planos                 Planos e pagamento (aberta pelo Início)
 
 A instrutora tem outras telas principais:
     /conversas              Conversas       -> /conversas/4            conversa 4
+                                            -> /conversas/4/checkins   check-ins do aluno
 
 Quem não entrou só vê / e /cadastro. Qualquer outra rota volta para /.
 """
@@ -27,6 +28,7 @@ from mentoria_app.config import API_URL
 from mentoria_app.telas import (
     biblioteca,
     cadastro,
+    checkin,
     comunidade,
     conversa,
     conversas,
@@ -49,10 +51,12 @@ TELAS = {
     "/treinos/{treino_id}": ficha.tela,
     "/treinos/{treino_id}/exercicio/{exercicio_id}": exercicio.tela,
     "/mentoria": conversa.do_aluno,
+    "/mentoria/checkin": checkin.do_aluno,
     "/comunidade": comunidade.tela,
     "/comunidade/{sala_id}": sala.tela,
     "/conversas": conversas.tela,
     "/conversas/{conversa_id}": conversa.da_instrutora,
+    "/conversas/{conversa_id}/checkins": checkin.da_instrutora,
 }
 
 

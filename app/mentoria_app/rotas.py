@@ -17,15 +17,21 @@ MAES = {
     "/treinos/{treino_id}": "/treinos",
     "/treinos/{treino_id}/exercicio/{exercicio_id}": "/treinos/{treino_id}",
     "/mentoria": None,
+    "/mentoria/checkin": "/mentoria",
     "/comunidade": None,
     "/comunidade/{sala_id}": "/comunidade",
     "/conversas": None,
     "/conversas/{conversa_id}": "/conversas",
+    "/conversas/{conversa_id}/checkins": "/conversas/{conversa_id}",
 }
 
 # Só organiza as telas. Quem protege os dados é o backend.
-SO_DO_ALUNO = {"/inicio", "/planos", "/mentoria"}
-SO_DA_INSTRUTORA = {"/conversas", "/conversas/{conversa_id}"}
+SO_DO_ALUNO = {"/inicio", "/planos", "/mentoria", "/mentoria/checkin"}
+SO_DA_INSTRUTORA = {
+    "/conversas",
+    "/conversas/{conversa_id}",
+    "/conversas/{conversa_id}/checkins",
+}
 
 
 def inicial(instrutora: bool) -> str:

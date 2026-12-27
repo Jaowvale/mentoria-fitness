@@ -10,8 +10,8 @@ import flet as ft
 
 from mentoria_app import exemplos, formatacao
 from mentoria_app.api import ErroApi
+from mentoria_app.telas import checkin, treinos
 from mentoria_app.telas import componentes as c
-from mentoria_app.telas import treinos
 
 EXEMPLO = "exemplo"
 
@@ -84,6 +84,9 @@ def tela(app) -> ft.View:
     app.page.run_task(carregar_assinatura)
     app.page.run_task(carregar_treino)
 
+    lembrete, carregar_lembrete = _lembrete_do_checkin(app)
+    app.page.run_task(carregar_lembrete)
+
     async def ir_para_planos(_=None):
         await app.ir("/planos")
 
@@ -97,6 +100,7 @@ def tela(app) -> ft.View:
         [
             ft.Text(f"Olá, {primeiro_nome}!", size=24, weight=ft.FontWeight.BOLD),
             ft.Row([situacao, ft.TextButton("Ver plano", on_click=ir_para_planos)]),
+            lembrete,
             ft.Text("Seu treino", size=16, weight=ft.FontWeight.BOLD),
             treino_do_aluno,
             c.cartao(
@@ -116,6 +120,32 @@ def tela(app) -> ft.View:
         acoes=[ft.TextButton("Sair", on_click=sair)],
         menu=c.menu(app, "/inicio"),
     )
+
+
+def _lembrete_do_checkin(app) -> tuple:
+    """(cartão, função que carrega). Só aparece se o check-in da semana estiver faltando."""
+
+    async def abrir(_=None):
+        await app.ir(checkin.ROTA)
+
+    cartao = c.cartao(
+        checkin.TITULO,
+        [
+            ft.Text("Conte para a instrutora como foi a sua semana."),
+            ft.FilledButton("Fazer o check-in", on_click=abrir),
+        ],
+    )
+    cartao.visible = False
+
+    async def carregar():
+        try:
+            situacao = await asyncio.to_thread(app.cliente.checkin_da_semana)
+        except ErroApi:
+            return  # sem o chat no plano, ou sem internet: é só um lembrete
+        cartao.visible = not situacao["feito"]
+        app.page.update()
+
+    return cartao, carregar
 
 
 def _resumo_da_assinatura(assinatura: dict | None) -> str:

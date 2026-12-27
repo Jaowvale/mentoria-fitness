@@ -25,6 +25,10 @@ NOMES_DOS_CAMPOS = {
     "plano_id": "plano",
     "texto": "mensagem",
     "foto": "foto",
+    "treinos_feitos": "treinos",
+    "disposicao": "disposição",
+    "dor": "dor",
+    "comentario": "comentário",
 }
 
 
@@ -156,6 +160,18 @@ class ClienteApi:
 
     def resolver_conversa(self, conversa_id: int) -> None:
         self._pedir("POST", f"/mentoria/conversas/{conversa_id}/resolver")
+
+    # Check-in semanal
+
+    def checkin_da_semana(self) -> dict:
+        return self._pedir("GET", "/mentoria/checkin")
+
+    def responder_checkin(self, **respostas) -> dict:
+        return self._pedir("POST", "/mentoria/checkin", json=respostas)
+
+    def checkins(self, conversa_id: int) -> list[dict]:
+        """Os últimos, do mais novo para o mais antigo."""
+        return self._pedir("GET", f"/mentoria/conversas/{conversa_id}/checkins")
 
     # Comunidade
 
