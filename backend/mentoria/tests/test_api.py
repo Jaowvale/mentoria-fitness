@@ -211,3 +211,28 @@ def test_a_pagina_diz_com_quem_e_a_conversa(client, conversa, auth_instrutora):
     pagina = client.get(mensagens(conversa), **auth_instrutora).json()
 
     assert (pagina["aluno"], pagina["status"]) == ("Ana Souza", "aberta")
+
+
+def test_a_lista_manda_so_o_comeco_da_ultima_mensagem(client, conversa, auth, auth_instrutora):
+    enviar(client, conversa, "a" * 2000, auth)
+
+    assert len(client.get(LISTA, **auth_instrutora).json()[0]["previa"]) == 100
+
+
+def test_painel_mostra_a_conversa_sem_deixar_inventar_mensagem(admin_client, conversa, instrutora):
+    MensagemPrivada.objects.create(conversa=conversa, autor=instrutora, texto="Oi, Ana!")
+
+    pagina = admin_client.get(f"/admin/mentoria/conversa/{conversa.pk}/change/").content.decode()
+
+    assert "Oi, Ana!" in pagina
+    assert 'name="mensagens-MAX_NUM_FORMS" value="0"' in pagina  # sem "Adicionar outra"
+
+
+def test_apagar_a_conta_apaga_a_conversa(client, conversa, auth):
+    """LGPD: a conversa pode ter dados de saúde."""
+    enviar(client, conversa, "Tenho hérnia de disco", auth)
+
+    conversa.aluno.delete()
+
+    assert not Conversa.objects.exists()
+    assert not MensagemPrivada.objects.exists()
