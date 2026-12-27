@@ -26,7 +26,8 @@ backend/
   mentoria/   chat privado aluno x instrutora
 app/          app do aluno (Flet), conversa com o backend só pela API
   mentoria_app/api.py     cliente da API (único lugar com requisições HTTP)
-  mentoria_app/telas/     uma tela por arquivo: entrar, cadastro, planos, inicio
+  mentoria_app/rotas.py   mapa das rotas e para onde o "voltar" leva
+  mentoria_app/telas/     uma tela por arquivo: entrar, inicio, biblioteca, exercicio, treinos, ficha...
   mentoria_app/tema.py    nome e cores (provisórios)
 docker-compose.yml   Postgres e Redis para desenvolvimento
 ```
@@ -65,10 +66,12 @@ Com o backend ligado, em outro terminal:
 ```powershell
 .\.venv\Scripts\pip install -r app\requirements.txt
 cd app
-..\.venv\Scripts\flet run --web --port 8550 main.py
+..\.venv\Scripts\python -m uvicorn servidor:app --port 8550 --reload
 ```
 
-Abra http://127.0.0.1:8550. O app procura a API em `http://127.0.0.1:8000/api`; para outro endereço, defina `MENTORIA_API_URL`. As telas Entrar, Criar conta e Planos usam dados reais. O Início usa dados de exemplo (com o selo "exemplo") até as rotas de treinos, mentorias e avisos existirem.
+Abra http://127.0.0.1:8550. O app procura a API em `http://127.0.0.1:8000/api`; para outro endereço, defina `MENTORIA_API_URL`. No Início, mentorias, avisos e mensagens ainda são dados de exemplo (com o selo "exemplo"); o resto é real.
+
+Por que não `flet run --web`: o servidor do Flet manda o cabeçalho `Cross-Origin-Embedder-Policy: require-corp`, que faz o navegador bloquear o player do Bunny (vídeo em branco). O `servidor.py` serve o mesmo app sem esse cabeçalho.
 
 ## Testes e qualidade
 
@@ -123,6 +126,18 @@ Como funciona:
    Acrescente `.loca.lt` em `DJANGO_ALLOWED_HOSTS` no `backend/.env`: o localtunnel às vezes repassa o endereço público no cabeçalho `Host`, e o Django recusa (erro 400) endereços que não conhece. Cadastre `https://<endereço>/api/cobranca/webhook/asaas` em Integrações → Webhooks, com o mesmo token. O endereço muda toda vez que o túnel liga.
 5. Para simular um pagamento no sandbox: abra a cobrança no painel e use **Ações de Sandbox → Confirmar pagamento**.
 
+## Biblioteca e treinos
+
+| Método | Rota | O que faz |
+| --- | --- | --- |
+| GET | `/api/conteudo/exercicios?busca=&grupo=&nivel=` | Exercícios com vídeo pronto; a busca ignora acentos e maiúsculas |
+| GET | `/api/conteudo/exercicios/filtros` | Opções dos filtros (só grupos que têm vídeo) |
+| GET | `/api/conteudo/exercicios/{id}` | Um exercício e os vídeos dele |
+| GET | `/api/conteudo/treinos` | Fichas do aluno e treinos modelo |
+| GET | `/api/conteudo/treinos/{id}` | Uma ficha com séries, repetições e descanso |
+
+Todas pedem login e plano (`pode_acessar`), com 401 e 403. Ficha de outra pessoa responde 404. Treino sem aluno é "modelo" e aparece para todos os assinantes. A busca usa a extensão `unaccent` do PostgreSQL, criada pela migração.
+
 ## Vídeos (Bunny Stream)
 
 - A instrutora envia o vídeo pelo painel (**Vídeos → Adicionar**). O arquivo vai direto para o Bunny, e no banco fica só o ID.
@@ -143,7 +158,7 @@ Configuração: preencha as variáveis `BUNNY_*` do `backend/.env` (veja os come
 
 1. ✅ Projeto Django, usuário personalizado, modelos, login por e-mail, Django Admin, Docker Compose
 2. ✅ Asaas (sandbox), webhooks e regra de acesso por plano
-3. 🚧 Bunny Stream, biblioteca e treinos no app (telas Entrar, Planos e Início prontas)
+3. ✅ Bunny Stream, biblioteca e treinos no app, com o vídeo tocando dentro dele
 4. Chat privado e salas de grupo
 5. Agenda de mentorias e lembretes por e-mail
 6. Deploy, termos de uso e LGPD, turma piloto

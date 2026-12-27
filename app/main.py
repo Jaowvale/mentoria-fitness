@@ -2,7 +2,8 @@
 
 Para rodar no navegador (com o backend ligado em 127.0.0.1:8000):
     cd app
-    ..\\.venv\\Scripts\\flet run --web --port 8550 main.py
+    ..\\.venv\\Scripts\\python -m uvicorn servidor:app --port 8550 --reload
+(o servidor.py existe para o vídeo tocar dentro do app; veja lá o porquê)
 """
 
 import flet as ft
@@ -15,6 +16,7 @@ def main(page: ft.Page) -> None:
     tema.aplicar(page)
     app = Aplicativo(page)
     page.on_route_change = app.mostrar_rota
+    page.on_view_pop = app.voltar
     app.mostrar_rota()
 
 

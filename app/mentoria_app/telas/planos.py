@@ -39,6 +39,7 @@ def tela(app) -> ft.View:
         "Planos",
         [ft.Text("Escolha seu plano", size=22, weight=ft.FontWeight.BOLD), conteudo],
         acoes=[ft.TextButton("Sair", on_click=sair)],
+        menu=c.menu(app, "/planos"),
     )
 
 

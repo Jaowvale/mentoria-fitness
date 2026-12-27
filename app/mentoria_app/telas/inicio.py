@@ -1,7 +1,7 @@
-"""Tela 3: Início. Treino do dia, próxima mentoria, avisos e mensagens novas.
+"""Tela 3: Início. Seu treino, próxima mentoria, avisos e mensagens novas.
 
-Por enquanto, os cartões usam dados de EXEMPLO (veja exemplos.py) e mostram
-o selo "exemplo". A saudação e a assinatura já vêm do backend de verdade.
+Mentoria, avisos e mensagens ainda usam dados de EXEMPLO (veja exemplos.py) e
+mostram o selo "exemplo". Saudação, assinatura e treino já vêm do backend.
 """
 
 import asyncio
@@ -11,6 +11,7 @@ import flet as ft
 from mentoria_app import exemplos, formatacao
 from mentoria_app.api import ErroApi
 from mentoria_app.telas import componentes as c
+from mentoria_app.telas import treinos
 
 EXEMPLO = "exemplo"
 
@@ -28,7 +29,22 @@ def tela(app) -> ft.View:
             situacao.value = _resumo_da_assinatura(assinatura)
         app.page.update()
 
+    treino_do_aluno = ft.Column([c.esperando()], spacing=8)
+
+    async def carregar_treino():
+        try:
+            encontrados = await asyncio.to_thread(app.cliente.treinos)
+        except ErroApi as falha:
+            treino_do_aluno.controls = [c.aviso_de_falha(app, falha)]
+        else:
+            # A API manda as fichas do aluno primeiro: a primeira é a mais útil.
+            treino_do_aluno.controls = [treinos.item(app, t) for t in encontrados[:1]] or [
+                ft.Text(treinos.SEM_TREINOS)
+            ]
+        app.page.update()
+
     app.page.run_task(carregar_assinatura)
+    app.page.run_task(carregar_treino)
 
     async def ir_para_planos(_=None):
         await app.ir("/planos")
@@ -36,7 +52,6 @@ def tela(app) -> ft.View:
     async def sair(_=None):
         await app.sair()
 
-    treino = exemplos.TREINO_DO_DIA
     mentoria = exemplos.PROXIMA_MENTORIA
     return c.tela(
         "/inicio",
@@ -44,11 +59,8 @@ def tela(app) -> ft.View:
         [
             ft.Text(f"Olá, {primeiro_nome}!", size=24, weight=ft.FontWeight.BOLD),
             ft.Row([situacao, ft.TextButton("Ver plano", on_click=ir_para_planos)]),
-            c.cartao(
-                f"Treino do dia: {treino['nome']}",
-                [ft.Text(f"• {item}") for item in treino["itens"]],
-                etiqueta=EXEMPLO,
-            ),
+            ft.Text("Seu treino", size=16, weight=ft.FontWeight.BOLD),
+            treino_do_aluno,
             c.cartao(
                 "Próxima mentoria",
                 [ft.Text(f"{mentoria['titulo']} · {mentoria['quando']}")],
@@ -66,6 +78,7 @@ def tela(app) -> ft.View:
             ),
         ],
         acoes=[ft.TextButton("Sair", on_click=sair)],
+        menu=c.menu(app, "/inicio"),
     )
 
 

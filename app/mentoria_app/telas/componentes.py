@@ -3,12 +3,30 @@
 import flet as ft
 
 from mentoria_app import tema
+from mentoria_app.api import ErroApi
+
+SEM_PERMISSAO = 403
+
+# Menu de baixo: ao alcance do polegar, como nos apps de celular.
+MENU = [
+    ("/inicio", "Início", ft.Icons.HOME_OUTLINED, ft.Icons.HOME),
+    ("/biblioteca", "Biblioteca", ft.Icons.VIDEO_LIBRARY_OUTLINED, ft.Icons.VIDEO_LIBRARY),
+    ("/treinos", "Treinos", ft.Icons.FITNESS_CENTER_OUTLINED, ft.Icons.FITNESS_CENTER),
+    ("/planos", "Plano", ft.Icons.CARD_MEMBERSHIP_OUTLINED, ft.Icons.CARD_MEMBERSHIP),
+]
 
 
-def tela(route: str, titulo: str, controles: list, acoes: list | None = None) -> ft.View:
+def tela(
+    route: str,
+    titulo: str,
+    controles: list,
+    acoes: list | None = None,
+    menu: ft.NavigationBar | None = None,
+) -> ft.View:
     """Uma tela padrão: barra no topo e conteúdo centralizado, com rolagem."""
     return ft.View(
         route=route,
+        navigation_bar=menu,
         appbar=ft.AppBar(title=ft.Text(titulo), actions=acoes or []),
         scroll=ft.ScrollMode.AUTO,
         horizontal_alignment=ft.CrossAxisAlignment.CENTER,
@@ -24,6 +42,66 @@ def tela(route: str, titulo: str, controles: list, acoes: list | None = None) ->
             )
         ],
     )
+
+
+def menu(app, atual: str) -> ft.NavigationBar:
+    """Barra de navegação das telas principais, com a `atual` marcada."""
+    enderecos = [endereco for endereco, *_ in MENU]
+
+    async def ao_trocar(evento):
+        await app.ir(enderecos[evento.control.selected_index])
+
+    return ft.NavigationBar(
+        selected_index=enderecos.index(atual),
+        on_change=ao_trocar,
+        destinations=[
+            ft.NavigationBarDestination(label=nome, icon=icone, selected_icon=icone_marcado)
+            for _, nome, icone, icone_marcado in MENU
+        ],
+    )
+
+
+def item_de_lista(icone, titulo: str, detalhe: str, ao_tocar=None) -> ft.Card:
+    """Linha tocável de uma lista. Sem `ao_tocar`, fica só informativa (sem a setinha)."""
+    return ft.Card(
+        content=ft.ListTile(
+            leading=ft.Icon(icone),
+            title=ft.Text(titulo),
+            subtitle=ft.Text(detalhe),
+            trailing=ft.Icon(ft.Icons.CHEVRON_RIGHT) if ao_tocar else None,
+            on_click=ao_tocar,
+        )
+    )
+
+
+def esperando() -> ft.Row:
+    return ft.Row([ft.ProgressRing()], alignment=ft.MainAxisAlignment.CENTER)
+
+
+def vazio(icone, mensagem: str) -> ft.Container:
+    """O que aparece quando não há nada para mostrar."""
+    return ft.Container(
+        padding=32,
+        content=ft.Column(
+            [
+                ft.Icon(icone, size=48, color=ft.Colors.OUTLINE),
+                ft.Text(mensagem, text_align=ft.TextAlign.CENTER),
+            ],
+            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+        ),
+    )
+
+
+def aviso_de_falha(app, falha: ErroApi) -> ft.Column:
+    """Mensagem de erro. Se o problema for o plano, oferece a tela de planos."""
+    controles = [ft.Text(str(falha), color=tema.COR_ERRO)]
+    if falha.status == SEM_PERMISSAO:
+
+        async def ver_planos(_=None):
+            await app.ir("/planos")
+
+        controles.append(ft.FilledButton("Ver planos", on_click=ver_planos))
+    return ft.Column(controles)
 
 
 def texto_de_erro() -> ft.Text:

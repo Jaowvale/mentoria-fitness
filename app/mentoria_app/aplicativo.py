@@ -1,24 +1,45 @@
 """O "maestro" do app: guarda quem está logado e decide qual tela mostrar.
 
 Rotas (como endereços de páginas):
-    /           Entrar
-    /cadastro   Criar conta
-    /planos     Planos e pagamento
-    /inicio     Início
+    /                       Entrar
+    /cadastro               Criar conta
+    /inicio                 Início
+    /biblioteca             Biblioteca      -> /biblioteca/7           exercício 7
+    /treinos                Meus treinos    -> /treinos/5              ficha 5
+                                            -> /treinos/5/exercicio/7  exercício 7
+    /planos                 Planos e pagamento
 
-Quem não entrou só vê /, /cadastro. Qualquer outra rota volta para /.
+Quem não entrou só vê / e /cadastro. Qualquer outra rota volta para /.
 """
 
 import asyncio
 
 import flet as ft
 
+from mentoria_app import rotas
 from mentoria_app.api import ClienteApi
 from mentoria_app.config import API_URL
-from mentoria_app.telas import cadastro, entrar, inicio, planos
+from mentoria_app.telas import (
+    biblioteca,
+    cadastro,
+    entrar,
+    exercicio,
+    ficha,
+    inicio,
+    planos,
+    treinos,
+)
 
 ROTAS_PUBLICAS = {"/": entrar.tela, "/cadastro": cadastro.tela}
-ROTAS_DO_ALUNO = {"/planos": planos.tela, "/inicio": inicio.tela}
+TELAS_DO_ALUNO = {
+    "/inicio": inicio.tela,
+    "/planos": planos.tela,
+    "/biblioteca": biblioteca.tela,
+    "/biblioteca/{exercicio_id}": exercicio.tela,
+    "/treinos": treinos.tela,
+    "/treinos/{treino_id}": ficha.tela,
+    "/treinos/{treino_id}/exercicio/{exercicio_id}": exercicio.tela,
+}
 
 
 class Aplicativo:
@@ -32,18 +53,37 @@ class Aplicativo:
         return self.aluno is not None
 
     def mostrar_rota(self, *_) -> None:
-        """Roda a cada troca de rota: monta a tela certa e mostra."""
+        """Roda a cada troca de rota: monta a pilha de telas e mostra a de cima."""
         rota = self.page.route or "/"
         if self.logado:
-            fabrica = ROTAS_DO_ALUNO.get(rota, inicio.tela)
+            self.page.views = self._pilha(rotas.cadeia(rota) or ["/inicio"])
         else:
-            fabrica = ROTAS_PUBLICAS.get(rota, entrar.tela)
-        self.page.views.clear()
-        self.page.views.append(fabrica(self))
+            self.page.views = [ROTAS_PUBLICAS.get(rota, entrar.tela)(self)]
         self.page.update()
+
+    def _pilha(self, cadeia: list[str]) -> list[ft.View]:
+        """As telas de trás são reaproveitadas: ao voltar, a busca continua como estava."""
+        abertas = {view.route: view for view in self.page.views}
+        voltando = len(self.page.views) > len(cadeia)
+        *anteriores, atual = cadeia
+        pilha = [abertas.get(rota) or self._montar(rota) for rota in anteriores]
+        reaproveitada = abertas.get(atual) if voltando else None
+        return [*pilha, reaproveitada or self._montar(atual)]
+
+    def _montar(self, rota: str) -> ft.View:
+        modelo, parametros = rotas.encontrar(rota)
+        view = TELAS_DO_ALUNO[modelo](self, **parametros)
+        view.route = rota
+        return view
 
     async def ir(self, rota: str) -> None:
         await self.page.push_route(rota)
+
+    async def voltar(self, *_) -> None:
+        """Seta do topo ou botão "voltar" do Android."""
+        cadeia = rotas.cadeia(self.page.route or "/")
+        if len(cadeia) > 1:
+            await self.ir(cadeia[-2])
 
     async def entrou(self, token: str) -> None:
         """Depois do login ou cadastro: guarda o token e busca os dados do aluno."""

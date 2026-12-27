@@ -28,3 +28,31 @@ def data_curta(valor: str | None) -> str:
 
 def status_da_assinatura(status: str) -> str:
     return STATUS_PARA_O_ALUNO.get(status, status)
+
+
+def duracao(segundos: int) -> str:
+    """95 -> '1:35'."""
+    minutos, resto = divmod(segundos, 60)
+    return f"{minutos}:{resto:02d}"
+
+
+def descanso(segundos: int) -> str:
+    """90 -> '1 min 30 s de descanso'."""
+    if not segundos:
+        return "sem descanso"
+    minutos, resto = divmod(segundos, 60)
+    partes = [f"{minutos} min"] if minutos else []
+    if resto:
+        partes.append(f"{resto} s")
+    return f"{' '.join(partes)} de descanso"
+
+
+def series(quantidade: int, repeticoes: str) -> str:
+    """(4, '10') -> '4 x 10'."""
+    return f"{quantidade} x {repeticoes}"
+
+
+def total_de_exercicios(total: int) -> str:
+    if not total:
+        return "sem exercícios"
+    return "1 exercício" if total == 1 else f"{total} exercícios"

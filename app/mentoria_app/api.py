@@ -92,14 +92,45 @@ class ClienteApi:
     def assinar(self, plano_id: int, cpf: str) -> dict:
         return self._pedir("POST", "/cobranca/assinar", json={"plano_id": plano_id, "cpf": cpf})
 
+    # Biblioteca e treinos
+
+    def exercicios(
+        self, busca: str = "", grupo: str | None = None, nivel: str | None = None
+    ) -> list[dict]:
+        filtros = {"busca": busca.strip(), "grupo": grupo, "nivel": nivel}
+        escolhidos = {nome: valor for nome, valor in filtros.items() if valor}
+        return self._pedir("GET", "/conteudo/exercicios", params=escolhidos)
+
+    def filtros_da_biblioteca(self) -> dict:
+        return self._pedir("GET", "/conteudo/exercicios/filtros")
+
+    def exercicio(self, exercicio_id: int) -> dict:
+        return self._pedir("GET", f"/conteudo/exercicios/{exercicio_id}")
+
+    def link_do_video(self, video_id: int) -> dict:
+        """Link assinado, que vence em minutos: peça só na hora de tocar."""
+        return self._pedir("GET", f"/conteudo/videos/{video_id}/assistir")
+
+    def treinos(self) -> list[dict]:
+        return self._pedir("GET", "/conteudo/treinos")
+
+    def treino(self, treino_id: int) -> dict:
+        return self._pedir("GET", f"/conteudo/treinos/{treino_id}")
+
     # Por dentro
 
-    def _pedir(self, metodo: str, caminho: str, json: dict | None = None):
+    def _pedir(
+        self, metodo: str, caminho: str, json: dict | None = None, params: dict | None = None
+    ):
         cabecalhos = {"Authorization": f"Bearer {self.token}"} if self.token else {}
         try:
             with httpx.Client(transport=self._transport, timeout=TEMPO_LIMITE_SEGUNDOS) as http:
                 resposta = http.request(
-                    metodo, self.base_url + caminho, json=json, headers=cabecalhos
+                    metodo,
+                    self.base_url + caminho,
+                    json=json,
+                    params=params,
+                    headers=cabecalhos,
                 )
         except httpx.HTTPError as erro:  # sem internet, servidor desligado, demora demais
             raise ErroApi(SEM_CONEXAO) from erro
