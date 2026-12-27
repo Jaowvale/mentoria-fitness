@@ -37,13 +37,19 @@ def historico(client, conversa_id, auth):
 # A semana
 
 
-@pytest.mark.parametrize("dia", [date(2026, 12, 21), date(2026, 12, 24), date(2026, 12, 27)])
-def test_a_semana_vai_de_segunda_a_domingo(dia):
-    assert checkin.segunda_feira(dia) == SEGUNDA
-
-
-def test_a_semana_atravessa_o_ano():
-    assert checkin.segunda_feira(date(2027, 1, 1)) == date(2026, 12, 28)
+@pytest.mark.parametrize(
+    ("hoje", "semana"),
+    [
+        (date(2026, 12, 25), date(2026, 12, 21)),  # sexta: abre o da semana que está acabando
+        (date(2026, 12, 27), date(2026, 12, 21)),
+        (date(2026, 12, 28), date(2026, 12, 21)),  # segunda: ainda dá para responder o da passada
+        (date(2026, 12, 31), date(2026, 12, 21)),
+        (date(2027, 1, 1), date(2026, 12, 28)),  # sexta de novo, atravessando o ano
+    ],
+)
+def test_o_checkin_e_sobre_a_semana_que_esta_acabando(hoje, semana):
+    """Na segunda, perguntar "quantos treinos você fez?" da semana nova não faria sentido."""
+    assert checkin.semana_do_checkin(hoje) == semana
 
 
 # Responder
