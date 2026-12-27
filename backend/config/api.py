@@ -14,6 +14,7 @@ from ninja.throttling import AnonRateThrottle, AuthRateThrottle
 
 from cobranca.api import router as cobranca_router
 from contas.api import router as contas_router
+from conteudo.api import router as conteudo_router
 
 # Limite geral de requisições; login e cadastro têm um limite mais baixo.
 LIMITE_GERAL_ANONIMO = "60/m"
@@ -31,3 +32,4 @@ api = NinjaAPI(
 
 api.add_router("/contas", contas_router)
 api.add_router("/cobranca", cobranca_router)
+api.add_router("/conteudo", conteudo_router)

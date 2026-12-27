@@ -123,6 +123,22 @@ Como funciona:
    Acrescente `.loca.lt` em `DJANGO_ALLOWED_HOSTS` no `backend/.env`: o localtunnel às vezes repassa o endereço público no cabeçalho `Host`, e o Django recusa (erro 400) endereços que não conhece. Cadastre `https://<endereço>/api/cobranca/webhook/asaas` em Integrações → Webhooks, com o mesmo token. O endereço muda toda vez que o túnel liga.
 5. Para simular um pagamento no sandbox: abra a cobrança no painel e use **Ações de Sandbox → Confirmar pagamento**.
 
+## Vídeos (Bunny Stream)
+
+- A instrutora envia o vídeo pelo painel (**Vídeos → Adicionar**). O arquivo vai direto para o Bunny, e no banco fica só o ID.
+- O Bunny converte o vídeo e avisa por webhook (`POST /api/conteudo/webhook/bunny`). O aviso só é aceito com assinatura válida (`X-BunnyStream-Signature`, HMAC-SHA256 com a chave somente leitura), e mesmo assim o backend confere o estado no Bunny antes de marcar como **Pronto**. Sem túnel, use a ação **"Atualizar a situação no Bunny"** na lista de vídeos.
+- `GET /api/conteudo/videos/{id}/assistir`: confere `pode_acessar(BIBLIOTECA)` e só então devolve um link assinado do player, que vale `VALIDADE_LINK_VIDEO_SEGUNDOS` (15 min).
+
+| Código | Quando |
+| --- | --- |
+| 200 | Link assinado |
+| 401 | Sem login |
+| 403 | Plano não inclui a biblioteca |
+| 404 | Vídeo não existe |
+| 409 | Vídeo ainda processando |
+
+Configuração: preencha as variáveis `BUNNY_*` do `backend/.env` (veja os comentários no `backend/.env.example`) e ligue **Embed view token authentication** em Security na biblioteca.
+
 ## Cronograma do MVP
 
 1. ✅ Projeto Django, usuário personalizado, modelos, login por e-mail, Django Admin, Docker Compose

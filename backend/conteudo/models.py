@@ -66,6 +66,13 @@ class Exercicio(models.Model):
 
 
 class Video(models.Model):
+    """Vídeo de postura. O arquivo fica no Bunny; aqui só o ID e os textos."""
+
+    class Status(models.TextChoices):
+        PROCESSANDO = "processando", "Processando no Bunny"
+        PRONTO = "pronto", "Pronto"
+        ERRO = "erro", "Erro na conversão"
+
     exercicio = models.ForeignKey(
         Exercicio, on_delete=models.CASCADE, related_name="videos", verbose_name="exercício"
     )
@@ -73,6 +80,10 @@ class Video(models.Model):
     titulo = models.CharField("título", max_length=150)
     duracao = models.PositiveIntegerField("duração (segundos)", default=0)
     erros_comuns = models.TextField("erros comuns", blank=True)
+    # Muda sozinho pelo aviso (webhook) do Bunny quando a conversão termina.
+    status = models.CharField(
+        "situação", max_length=12, choices=Status.choices, default=Status.PROCESSANDO
+    )
 
     class Meta:
         verbose_name = "vídeo"
