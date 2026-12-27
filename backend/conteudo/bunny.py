@@ -48,7 +48,12 @@ class ClienteBunny:
     def consultar(self, guid: str) -> dict:
         """Estado atual do vídeo. `status` usa a numeração da API (4 = pronto)."""
         dados = self._requisitar("GET", f"{self._base}/{guid}")
-        return {"status": dados["status"], "duracao": dados.get("length") or 0}
+        return {
+            "status": dados["status"],
+            "duracao": dados.get("length") or 0,
+            "largura": dados.get("width") or 0,
+            "altura": dados.get("height") or 0,
+        }
 
     def _requisitar(self, metodo: str, url: str, headers: dict | None = None, **kwargs) -> dict:
         try:

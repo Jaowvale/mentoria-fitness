@@ -49,9 +49,26 @@ class Dificuldade(models.TextChoices):
     AVANCADO = "avancado", "Avançado"
 
 
+class GrupoMuscular(models.TextChoices):
+    """Lista fixa: com texto livre, "perna" e "Pernas" virariam dois filtros."""
+
+    PEITO = "peito", "Peito"
+    COSTAS = "costas", "Costas"
+    OMBROS = "ombros", "Ombros"
+    BICEPS = "biceps", "Bíceps"
+    TRICEPS = "triceps", "Tríceps"
+    PERNAS = "pernas", "Pernas"
+    GLUTEOS = "gluteos", "Glúteos"
+    ABDOMEN = "abdomen", "Abdômen"
+    CORPO_TODO = "corpo_todo", "Corpo todo"
+    OUTRO = "outro", "Outro"
+
+
 class Exercicio(models.Model):
     nome = models.CharField("nome", max_length=100)
-    grupo_muscular = models.CharField("grupo muscular", max_length=50)
+    grupo_muscular = models.CharField(
+        "grupo muscular", max_length=50, choices=GrupoMuscular.choices
+    )
     nivel = models.CharField(
         "nível", max_length=15, choices=Dificuldade.choices, default=Dificuldade.INICIANTE
     )
@@ -63,6 +80,9 @@ class Exercicio(models.Model):
 
     def __str__(self):
         return self.nome
+
+
+PROPORCAO_DEITADA = 16 / 9
 
 
 class Video(models.Model):
@@ -80,6 +100,8 @@ class Video(models.Model):
     titulo = models.CharField("título", max_length=150)
     duracao = models.PositiveIntegerField("duração (segundos)", default=0)
     erros_comuns = models.TextField("erros comuns", blank=True)
+    # Vem do Bunny. Vídeo em pé (celular) fica perto de 0,56; o app ajusta o player por aqui.
+    proporcao = models.FloatField("proporção (largura ÷ altura)", default=PROPORCAO_DEITADA)
     # Muda sozinho pelo aviso (webhook) do Bunny quando a conversão termina.
     status = models.CharField(
         "situação", max_length=12, choices=Status.choices, default=Status.PROCESSANDO

@@ -27,11 +27,16 @@ def test_enviar_arquivo_manda_os_bytes_do_video(bunny_falso):
     assert bunny_falso.recebido == b"parte-1-parte-2"
 
 
-def test_consultar_devolve_status_e_duracao(bunny_falso):
+def test_consultar_devolve_status_duracao_e_medidas(bunny_falso):
     bunny_falso.status_do_video = 3
     bunny_falso.duracao = 42
 
-    assert bunny_falso.cliente().consultar("vid-1") == {"status": 3, "duracao": 42}
+    assert bunny_falso.cliente().consultar("vid-1") == {
+        "status": 3,
+        "duracao": 42,
+        "largura": 1920,
+        "altura": 1080,
+    }
 
 
 def test_erro_do_bunny_vira_erro_bunny(bunny_falso):

@@ -32,7 +32,9 @@ def atualizar_do_bunny(video: Video) -> Video:
     dados = cliente_bunny().consultar(video.bunny_video_id)
     video.status = _status_local(dados["status"])
     video.duracao = dados["duracao"]
-    video.save(update_fields=["status", "duracao"])
+    if dados["largura"] and dados["altura"]:  # zero enquanto o Bunny não mediu
+        video.proporcao = dados["largura"] / dados["altura"]
+    video.save(update_fields=["status", "duracao", "proporcao"])
     return video
 
 

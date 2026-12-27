@@ -34,6 +34,7 @@ class VideoInline(admin.TabularInline):
     """Só mostra os vídeos do exercício. Para enviar um novo, use a tela Vídeos."""
 
     model = Video
+    verbose_name_plural = "vídeos (para enviar um novo, use o menu Vídeos → Adicionar)"
     extra = 0
     fields = ("titulo", "status", "duracao")
     readonly_fields = fields
@@ -64,7 +65,7 @@ class VideoForm(forms.ModelForm):
     """
 
     arquivo = forms.FileField(
-        label="arquivo do vídeo",
+        label="Arquivo do vídeo",
         required=False,
         help_text="MP4, MOV, M4V, WEBM ou MKV. Depois de enviar, o Bunny leva alguns minutos "
         "para converter; a situação muda para Pronto sozinha.",
@@ -109,7 +110,7 @@ class VideoAdmin(admin.ModelAdmin):
     list_display = ("titulo", "exercicio", "status", "duracao")
     list_filter = ("status",)
     search_fields = ("titulo", "exercicio__nome")
-    readonly_fields = ("status", "duracao", "bunny_video_id")
+    readonly_fields = ("status", "duracao", "proporcao", "bunny_video_id")
     actions = ["atualizar_situacao"]
 
     @admin.action(description="Atualizar a situação no Bunny")
