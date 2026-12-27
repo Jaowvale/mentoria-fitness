@@ -228,3 +228,40 @@ def test_evento_sem_id_e_recusado(enviar, assinatura):
     del evento["id"]
 
     assert enviar(evento).status_code == 422
+
+
+# Avisos fora de ordem (achado 3 da revisão de 15/12)
+# O Asaas pode reenviar avisos antigos depois de avisos novos. Um pagamento
+# confirmado não pode "voltar" para vencido ou pendente; um estornado não muda mais.
+
+
+def test_vencido_atrasado_nao_desfaz_pagamento_confirmado(enviar, assinatura):
+    enviar(evento_pagamento("PAYMENT_RECEIVED", evento_id="evt_pago"))
+    enviar(evento_pagamento("PAYMENT_OVERDUE", evento_id="evt_atrasado"))
+
+    assinatura.refresh_from_db()
+    assert assinatura.status == Assinatura.Status.ATIVA
+    assert Pagamento.objects.get(asaas_id="pay_1").status == Pagamento.Status.CONFIRMADO
+
+
+def test_atualizacao_atrasada_nao_volta_pagamento_para_pendente(enviar, assinatura):
+    enviar(evento_pagamento("PAYMENT_RECEIVED", evento_id="evt_pago"))
+    enviar(evento_pagamento("PAYMENT_UPDATED", evento_id="evt_atualizado"))
+
+    assert Pagamento.objects.get(asaas_id="pay_1").status == Pagamento.Status.CONFIRMADO
+
+
+def test_confirmacao_atrasada_nao_desfaz_estorno(enviar, assinatura):
+    enviar(evento_pagamento("PAYMENT_REFUNDED", evento_id="evt_estorno"))
+    enviar(evento_pagamento("PAYMENT_RECEIVED", evento_id="evt_pago"))
+
+    assert Pagamento.objects.get(asaas_id="pay_1").status == Pagamento.Status.ESTORNADO
+
+
+def test_vencido_de_outra_cobranca_continua_vencendo(enviar, assinatura):
+    # A proteção vale só para a MESMA cobrança: mês novo atrasado vence normalmente.
+    enviar(evento_pagamento("PAYMENT_RECEIVED", evento_id="evt_pago", pagamento_id="pay_1"))
+    enviar(evento_pagamento("PAYMENT_OVERDUE", evento_id="evt_mes2", pagamento_id="pay_2"))
+
+    assinatura.refresh_from_db()
+    assert assinatura.status == Assinatura.Status.VENCIDA
