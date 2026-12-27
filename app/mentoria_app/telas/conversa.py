@@ -54,11 +54,13 @@ class _Conversa(BatePapo):
         return await asyncio.to_thread(self.app.cliente.mensagens, self.conversa_id, antes_de)
 
     async def publicar(self, texto: str) -> dict:
-        if self.foto:
-            return await asyncio.to_thread(
-                self.app.cliente.enviar_foto, self.conversa_id, texto, self.foto
-            )
-        return await asyncio.to_thread(self.app.cliente.enviar_mensagem, self.conversa_id, texto)
+        cliente, foto = self.app.cliente, self.foto
+        if foto is None:
+            return await asyncio.to_thread(cliente.enviar_mensagem, self.conversa_id, texto)
+        nova = await asyncio.to_thread(cliente.enviar_foto, self.conversa_id, texto, foto)
+        if self.foto is foto:  # senão, a pessoa já escolheu outra enquanto esta ia
+            self._trocar_foto(None)
+        return nova
 
     def ao_abrir(self, pagina: dict) -> None:
         if self.app.instrutora:
@@ -88,9 +90,6 @@ class _Conversa(BatePapo):
 
     def tem_o_que_enviar(self, texto: str) -> bool:
         return bool(texto or self.foto)
-
-    def depois_de_enviar(self) -> None:
-        self._trocar_foto(None)
 
     async def ao_escolher_foto(self, foto: bytes) -> None:
         """Mostra antes de enviar: foto errada, aqui, pode ser uma foto íntima."""

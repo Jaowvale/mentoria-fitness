@@ -12,6 +12,7 @@
 Enviar é por aqui; receber na hora é pelo WebSocket (veja tempo_real.py).
 """
 
+from django.db.models import QuerySet
 from django.http import HttpResponse
 from ninja import File, Form, Router, UploadedFile
 from ninja.errors import HttpError
@@ -42,11 +43,15 @@ def _exigir_instrutora(pessoa: Aluno) -> None:
         raise HttpError(403, SO_INSTRUTORA)
 
 
+def _conversas_de(pessoa: Aluno) -> QuerySet[Conversa]:
+    """As que a pessoa pode ver: a instrutora, todas; o aluno, só a dele."""
+    exigir_acesso(pessoa, Recurso.CHAT_PRIVADO, SEM_CHAT)
+    return Conversa.objects.all() if pessoa.is_staff else Conversa.objects.filter(aluno=pessoa)
+
+
 def _abrir(pessoa: Aluno, conversa_id: int) -> Conversa:
     """A conversa, se a pessoa puder vê-la. A de outro aluno responde 404."""
-    exigir_acesso(pessoa, Recurso.CHAT_PRIVADO, SEM_CHAT)
-    conversas = Conversa.objects.all() if pessoa.is_staff else Conversa.objects.filter(aluno=pessoa)
-    conversa = conversas.filter(pk=conversa_id).first()
+    conversa = _conversas_de(pessoa).filter(pk=conversa_id).first()
     if conversa is None:
         raise HttpError(404, "Conversa não encontrada.")
     return conversa
@@ -101,10 +106,10 @@ def enviar_foto(request, conversa_id: int, foto: File[UploadedFile], legenda: Fo
 @router.get("/mensagens/{mensagem_id}/foto", throttle=[LimitePorPessoa("300/m", "fotos_vistas")])
 def ver_foto(request, mensagem_id: int):
     """Única saída das fotos: não existe endereço público para elas."""
-    mensagem = MensagemPrivada.objects.filter(pk=mensagem_id).exclude(anexo="").first()
+    visiveis = MensagemPrivada.objects.filter(conversa__in=_conversas_de(request.auth))
+    mensagem = visiveis.filter(pk=mensagem_id).exclude(anexo="").first()
     if mensagem is None:
         raise HttpError(404, "Foto não encontrada.")
-    _abrir(request.auth, mensagem.conversa_id)
     try:
         conteudo = mensagem.anexo.read()
     except FileNotFoundError as erro:

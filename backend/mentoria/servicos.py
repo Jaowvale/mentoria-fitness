@@ -74,22 +74,33 @@ def recebidas_nao_lidas(conversa: Conversa, leitor: Aluno) -> QuerySet[MensagemP
 # Ações
 
 
-@transaction.atomic
 def enviar_mensagem(
     conversa: Conversa, autor: Aluno, texto: str, foto: ContentFile | None = None
 ) -> MensagemPrivada:
     """`foto` já vem pronta de `fotos.preparar`."""
-    mensagem = MensagemPrivada.objects.create(
-        conversa=conversa, autor=autor, texto=texto, anexo=foto or ""
-    )
+    mensagem = MensagemPrivada(conversa=conversa, autor=autor, texto=texto, anexo=foto or "")
+    try:
+        _gravar_e_avisar(mensagem)
+    except Exception:
+        # O banco desfaz a mensagem, mas não o arquivo: sem isto, a foto ficaria
+        # no disco sem dono, e nem apagar a conta a encontraria.
+        if mensagem.anexo:
+            mensagem.anexo.storage.delete(mensagem.anexo.name)
+        raise
+    return mensagem
+
+
+@transaction.atomic
+def _gravar_e_avisar(mensagem: MensagemPrivada) -> None:
+    mensagem.save()
+    conversa = mensagem.conversa
     conversa.ultima_mensagem = mensagem.criada_em
-    if autor.pk == conversa.aluno_id:
+    if mensagem.autor_id == conversa.aluno_id:
         conversa.status = Conversa.Status.ABERTA  # dúvida nova reabre a conversa
     conversa.save(update_fields=["ultima_mensagem", "status"])
 
     saida = MensagemSaida.from_orm(mensagem).model_dump(mode="json")
     _avisar(conversa, {"tipo": "mensagem", "mensagem": saida})
-    return mensagem
 
 
 @transaction.atomic

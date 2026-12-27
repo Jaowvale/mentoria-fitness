@@ -10,13 +10,24 @@ novo num JPEG. Isso resolve três coisas de uma vez:
 import io
 
 from django.core.files.base import ContentFile
-from PIL import Image, ImageOps
+from PIL import ExifTags, Image
 
 TAMANHO_MAXIMO = 10 * 1024 * 1024  # bytes
 MAXIMO_DE_PIXELS = 50_000_000  # celulares de hoje tiram fotos de 12 a 50 milhões
 MAIOR_LADO = 1600
 QUALIDADE = 82
 FORMATOS = ("JPEG", "PNG", "WEBP")
+
+# O celular grava a foto deitada e anota "gire assim" (os números são do padrão EXIF).
+GIRAR = {
+    2: Image.Transpose.FLIP_LEFT_RIGHT,
+    3: Image.Transpose.ROTATE_180,
+    4: Image.Transpose.FLIP_TOP_BOTTOM,
+    5: Image.Transpose.TRANSPOSE,
+    6: Image.Transpose.ROTATE_270,
+    7: Image.Transpose.TRANSVERSE,
+    8: Image.Transpose.ROTATE_90,
+}
 
 FORMATO_RECUSADO = "Envie uma foto em JPG, PNG ou WebP."
 MUITO_GRANDE = "A foto é grande demais. O limite é 10 MB."
@@ -41,10 +52,12 @@ def _refazer(arquivo) -> bytes:
         # `open` lê só o começo do arquivo; os pixels ainda não foram para a memória.
         if original.width * original.height > MAXIMO_DE_PIXELS:
             raise FotoInvalida(MUITO_GRANDE)
-        original.draft("RGB", (MAIOR_LADO, MAIOR_LADO))  # JPEG enorme já abre reduzido
-        em_pe = ImageOps.exif_transpose(original)  # aplica o "gire" antes de descartá-lo
-        foto = _com_fundo_branco(em_pe)
-    foto.thumbnail((MAIOR_LADO, MAIOR_LADO))
+        giro = GIRAR.get(original.getexif().get(ExifTags.Base.Orientation))
+        original.thumbnail((MAIOR_LADO, MAIOR_LADO))  # reduz antes: o resto gasta pouca memória
+        foto = _com_fundo_branco(original)
+    # `ImageOps.exif_transpose` faria o giro, mas quebra se o EXIF estiver torto.
+    if giro is not None:
+        foto = foto.transpose(giro)
     saida = io.BytesIO()
     foto.save(saida, "JPEG", quality=QUALIDADE, optimize=True)
     return saida.getvalue()

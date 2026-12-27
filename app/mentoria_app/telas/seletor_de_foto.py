@@ -56,7 +56,7 @@ class SeletorDeFoto:
     async def _subir(self, arquivo) -> None:
         await asyncio.to_thread(_apagar_esquecidas)
         self._nome = f"{uuid.uuid4().hex}.foto"
-        self.botao.disabled = True
+        self._carregando(True)
         self.app.page.update()
         url = self.app.page.get_upload_url(self._nome, VALIDADE_DO_LINK)
         await self.picker.upload(
@@ -68,12 +68,16 @@ class SeletorDeFoto:
         if self._nome is None or (not evento.error and (evento.progress or 0) < 1):
             return
         nome, self._nome = self._nome, None
-        self.botao.disabled = False
+        self._carregando(False)
         conteudo = await asyncio.to_thread(_ler_e_apagar, nome)
         if evento.error or not conteudo:
             self.ao_falhar(NAO_CARREGOU)
         else:
             await self.ao_escolher(conteudo)
+
+    def _carregando(self, sim: bool) -> None:
+        self.botao.disabled = sim
+        self.botao.icon = ft.Icons.HOURGLASS_TOP if sim else ft.Icons.ADD_A_PHOTO_OUTLINED
 
 
 def _ler_e_apagar(nome: str) -> bytes | None:

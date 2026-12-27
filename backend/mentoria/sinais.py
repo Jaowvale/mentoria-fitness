@@ -16,4 +16,4 @@ def apagar_foto(sender, instance, **_):
     """
     if instance.anexo:
         nome, pasta = instance.anexo.name, instance.anexo.storage
-        transaction.on_commit(lambda: pasta.delete(nome))
+        transaction.on_commit(lambda: pasta.delete(nome), robust=True)

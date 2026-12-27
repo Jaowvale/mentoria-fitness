@@ -246,3 +246,28 @@ def test_foto_esquecida_por_quem_fechou_a_aba_e_apagada(tmp_path, monkeypatch):
     seletor_de_foto._apagar_esquecidas()
 
     assert list(tmp_path.iterdir()) == [recente]
+
+
+def test_se_a_foto_nao_baixar_um_toque_tenta_de_novo_e_outro_amplia():
+    com_foto = {**MENSAGEM, "tem_foto": True, "lida": True}
+    servidor, fora_do_ar = backend([], mensagens=[com_foto]), [True]
+
+    def responder(requisicao):
+        if requisicao.url.path.endswith("/foto") and fora_do_ar:
+            fora_do_ar.pop()
+            return httpx.Response(500)
+        return servidor(requisicao)
+
+    tela = abrir(responder)
+    dialogos = []
+    tela.app.page.show_dialog = dialogos.append
+    quadro = tela._quadro_da_foto(1)
+    fora_do_ar[:] = [True]
+    asyncio.run(tela._baixar_foto(1))
+    assert "O servidor teve um problema" in quadro.content.controls[1].value
+
+    asyncio.run(quadro.on_click(None))
+    assert quadro.content.src == BYTES
+
+    asyncio.run(quadro.on_click(None))
+    assert dialogos[0].content.content.src == BYTES

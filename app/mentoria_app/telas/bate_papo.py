@@ -97,9 +97,6 @@ class BatePapo:
     def tem_o_que_enviar(self, texto: str) -> bool:
         return bool(texto)
 
-    def depois_de_enviar(self) -> None:
-        """Limpa o que a tela concreta acrescentou ao envio."""
-
     # Dados
 
     async def carregar(self) -> None:
@@ -140,7 +137,6 @@ class BatePapo:
             c.mostrar_erro(self.erro, str(falha))  # o texto fica no campo para tentar de novo
         else:
             self.campo.value = ""
-            self.depois_de_enviar()
             c.mostrar_erro(self.erro, "")
             self.mostrar(historico.juntar(self.mensagens, [nova]))
         self.enviar.disabled = False
