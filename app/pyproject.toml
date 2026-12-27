@@ -7,6 +7,9 @@ target-version = "py312"
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
 
+[tool.ruff.lint.isort]
+known-first-party = ["mentoria_app"]
+
 [tool.pytest.ini_options]
 # O app não usa Django: desliga o plugin pytest-django, que está no mesmo ambiente.
 addopts = "-p no:django"

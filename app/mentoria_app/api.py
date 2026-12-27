@@ -1,0 +1,148 @@
+"""Cliente da API do backend: o único lugar do app que faz requisições HTTP.
+
+As telas nunca falam com o servidor direto: chamam os métodos daqui. Assim,
+se uma rota mudar, só este arquivo muda. Toda falha vira um `ErroApi` com uma
+mensagem em português que pode ir direto para a tela.
+"""
+
+import httpx
+
+TEMPO_LIMITE_SEGUNDOS = 15
+
+SEM_CONEXAO = "Sem conexão com o servidor. Verifique a internet e tente de novo."
+MUITAS_TENTATIVAS = "Muitas tentativas seguidas. Espere um minuto e tente de novo."
+ERRO_NO_SERVIDOR = "O servidor teve um problema. Tente de novo em instantes."
+SESSAO_EXPIRADA = "Sua sessão expirou. Entre de novo."
+
+# Nome técnico do campo na API -> nome que o aluno vê na tela.
+NOMES_DOS_CAMPOS = {
+    "email": "e-mail",
+    "senha": "senha",
+    "nome": "nome",
+    "telefone": "telefone",
+    "cpf": "CPF",
+    "plano_id": "plano",
+}
+
+
+class ErroApi(Exception):
+    """Falha ao falar com o backend. `str(erro)` é a mensagem para o aluno."""
+
+    def __init__(self, mensagem: str, status: int | None = None):
+        super().__init__(mensagem)
+        self.status = status
+
+
+class ClienteApi:
+    """Fala com o backend. `token` vazio = aluno ainda não entrou."""
+
+    def __init__(
+        self,
+        base_url: str,
+        token: str | None = None,
+        transport: httpx.BaseTransport | None = None,
+    ):
+        self.base_url = base_url.rstrip("/")
+        self.token = token
+        self._transport = transport  # os testes passam um servidor falso aqui
+
+    def autenticado(self, token: str) -> "ClienteApi":
+        """Devolve um cliente NOVO com o token; o original continua sem login."""
+        return ClienteApi(self.base_url, token=token, transport=self._transport)
+
+    # Contas
+
+    def cadastrar(
+        self, nome: str, email: str, senha: str, aceita_termos: bool, telefone: str = ""
+    ) -> dict:
+        dados = {
+            "nome": nome,
+            "email": email,
+            "senha": senha,
+            "telefone": telefone,
+            "aceita_termos": aceita_termos,
+        }
+        return self._pedir("POST", "/contas/cadastro", json=dados)
+
+    def entrar(self, email: str, senha: str) -> str:
+        """Devolve o token de acesso."""
+        resposta = self._pedir("POST", "/contas/login", json={"email": email, "senha": senha})
+        return resposta["token"]
+
+    def eu(self) -> dict:
+        return self._pedir("GET", "/contas/eu")
+
+    def sair(self) -> None:
+        self._pedir("POST", "/contas/sair")
+
+    # Cobrança
+
+    def planos(self) -> list[dict]:
+        return self._pedir("GET", "/cobranca/planos")
+
+    def minha_assinatura(self) -> dict | None:
+        """None quando o aluno ainda não assinou nenhum plano."""
+        try:
+            return self._pedir("GET", "/cobranca/minha-assinatura")
+        except ErroApi as erro:
+            if erro.status == httpx.codes.NOT_FOUND:
+                return None
+            raise
+
+    def assinar(self, plano_id: int, cpf: str) -> dict:
+        return self._pedir("POST", "/cobranca/assinar", json={"plano_id": plano_id, "cpf": cpf})
+
+    # Por dentro
+
+    def _pedir(self, metodo: str, caminho: str, json: dict | None = None):
+        cabecalhos = {"Authorization": f"Bearer {self.token}"} if self.token else {}
+        try:
+            with httpx.Client(transport=self._transport, timeout=TEMPO_LIMITE_SEGUNDOS) as http:
+                resposta = http.request(
+                    metodo, self.base_url + caminho, json=json, headers=cabecalhos
+                )
+        except httpx.HTTPError as erro:  # sem internet, servidor desligado, demora demais
+            raise ErroApi(SEM_CONEXAO) from erro
+
+        if resposta.is_success:
+            return resposta.json() if resposta.content else None
+        raise ErroApi(_mensagem_de_erro(resposta), status=resposta.status_code)
+
+
+def _mensagem_de_erro(resposta: httpx.Response) -> str:
+    """Transforma a resposta de erro do backend num texto para o aluno."""
+    if resposta.status_code == httpx.codes.TOO_MANY_REQUESTS:
+        return MUITAS_TENTATIVAS
+    if resposta.is_server_error:
+        return ERRO_NO_SERVIDOR  # nunca mostrar detalhe técnico do servidor
+
+    try:
+        detalhe = resposta.json().get("detail")
+    except ValueError:
+        detalhe = None
+
+    if isinstance(detalhe, str):
+        return detalhe
+    if isinstance(detalhe, list) and all(isinstance(item, str) for item in detalhe):
+        return "\n".join(detalhe)  # ex.: várias regras de senha
+    if isinstance(detalhe, list):
+        return _campos_invalidos(detalhe)
+    if resposta.status_code == httpx.codes.UNAUTHORIZED:
+        return SESSAO_EXPIRADA
+    return ERRO_NO_SERVIDOR
+
+
+def _campos_invalidos(erros: list) -> str:
+    """Erro 422 do Ninja: lista técnica de campos. Mostra só o nome dos campos."""
+    campos = []
+    for erro in erros:
+        caminho = erro.get("loc", []) if isinstance(erro, dict) else []
+        if not caminho:
+            continue
+        campo = NOMES_DOS_CAMPOS.get(str(caminho[-1]), str(caminho[-1]))
+        if campo not in campos:
+            campos.append(campo)
+    if not campos:
+        return "Confira os dados preenchidos."
+    rotulo = "o campo" if len(campos) == 1 else "os campos"
+    return f"Confira {rotulo}: {', '.join(campos)}."

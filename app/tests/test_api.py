@@ -82,8 +82,16 @@ def test_campo_invalido_vira_mensagem_amigavel():
     corpo = {"detail": [{"loc": ["body", "dados", "email"], "msg": "value is not valid"}]}
     cliente = cliente_com(responde(422, corpo))
 
-    with pytest.raises(ErroApi, match="Confira o campo: email"):
+    with pytest.raises(ErroApi, match="Confira o campo: e-mail."):
         cliente.entrar("nao-e-email", "x")
+
+
+def test_nome_do_campo_aparece_como_o_aluno_conhece():
+    corpo = {"detail": [{"loc": ["body", "dados", "cpf"], "msg": "Value error, CPF inválido"}]}
+    cliente = cliente_com(responde(422, corpo), token="abc")
+
+    with pytest.raises(ErroApi, match="Confira o campo: CPF."):
+        cliente.assinar(plano_id=1, cpf="111")
 
 
 def test_muitas_tentativas_pede_para_esperar():

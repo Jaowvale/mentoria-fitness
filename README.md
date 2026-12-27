@@ -24,6 +24,10 @@ backend/
   cobranca/   Plano, Assinatura e Pagamento
   conteudo/   salas, exercícios, vídeos, treinos e mentorias ao vivo
   mentoria/   chat privado aluno x instrutora
+app/          app do aluno (Flet), conversa com o backend só pela API
+  mentoria_app/api.py     cliente da API (único lugar com requisições HTTP)
+  mentoria_app/telas/     uma tela por arquivo: entrar, cadastro, planos, inicio
+  mentoria_app/tema.py    nome e cores (provisórios)
 docker-compose.yml   Postgres e Redis para desenvolvimento
 ```
 
@@ -54,9 +58,21 @@ cd backend
 - Painel da instrutora: http://127.0.0.1:8000/admin/
 - Documentação da API: http://127.0.0.1:8000/api/docs
 
+### App do aluno (Flet)
+
+Com o backend ligado, em outro terminal:
+
+```powershell
+.\.venv\Scripts\pip install -r app\requirements.txt
+cd app
+..\.venv\Scripts\flet run --web --port 8550 main.py
+```
+
+Abra http://127.0.0.1:8550. O app procura a API em `http://127.0.0.1:8000/api`; para outro endereço, defina `MENTORIA_API_URL`. As telas Entrar, Criar conta e Planos usam dados reais. O Início usa dados de exemplo (com o selo "exemplo") até as rotas de treinos, mentorias e avisos existirem.
+
 ## Testes e qualidade
 
-Dentro de `backend/`:
+Dentro de `backend/` ou de `app/` (cada um tem os próprios testes):
 
 ```powershell
 ..\.venv\Scripts\python -m pytest --cov   # testes com cobertura
@@ -111,7 +127,7 @@ Como funciona:
 
 1. ✅ Projeto Django, usuário personalizado, modelos, login por e-mail, Django Admin, Docker Compose
 2. ✅ Asaas (sandbox), webhooks e regra de acesso por plano
-3. Bunny Stream, biblioteca e treinos no app
+3. 🚧 Bunny Stream, biblioteca e treinos no app (telas Entrar, Planos e Início prontas)
 4. Chat privado e salas de grupo
 5. Agenda de mentorias e lembretes por e-mail
 6. Deploy, termos de uso e LGPD, turma piloto
