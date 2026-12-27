@@ -13,7 +13,12 @@ MENU = [
     ("/inicio", "Início", ft.Icons.HOME_OUTLINED, ft.Icons.HOME),
     ("/biblioteca", "Biblioteca", ft.Icons.VIDEO_LIBRARY_OUTLINED, ft.Icons.VIDEO_LIBRARY),
     ("/treinos", "Treinos", ft.Icons.FITNESS_CENTER_OUTLINED, ft.Icons.FITNESS_CENTER),
+    ("/mentoria", "Chat", ft.Icons.CHAT_OUTLINED, ft.Icons.CHAT),
     ("/planos", "Plano", ft.Icons.CARD_MEMBERSHIP_OUTLINED, ft.Icons.CARD_MEMBERSHIP),
+]
+MENU_DA_INSTRUTORA = [
+    ("/conversas", "Conversas", ft.Icons.CHAT_OUTLINED, ft.Icons.CHAT),
+    *[item for item in MENU if item[0] in ("/biblioteca", "/treinos")],
 ]
 
 
@@ -47,7 +52,8 @@ def tela(
 
 def menu(app, atual: str) -> ft.NavigationBar:
     """Barra de navegação das telas principais, com a `atual` marcada."""
-    enderecos = [endereco for endereco, *_ in MENU]
+    itens = MENU_DA_INSTRUTORA if app.instrutora else MENU
+    enderecos = [endereco for endereco, *_ in itens]
 
     async def ao_trocar(evento):
         await app.ir(enderecos[evento.control.selected_index])
@@ -57,7 +63,7 @@ def menu(app, atual: str) -> ft.NavigationBar:
         on_change=ao_trocar,
         destinations=[
             ft.NavigationBarDestination(label=nome, icon=icone, selected_icon=icone_marcado)
-            for _, nome, icone, icone_marcado in MENU
+            for _, nome, icone, icone_marcado in itens
         ],
     )
 

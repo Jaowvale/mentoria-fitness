@@ -1,6 +1,6 @@
 """Transforma dados da API em textos para a tela (preço, data, status)."""
 
-from datetime import date
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 STATUS_PARA_O_ALUNO = {
@@ -56,3 +56,32 @@ def total_de_exercicios(total: int) -> str:
     if not total:
         return "sem exercícios"
     return "1 exercício" if total == 1 else f"{total} exercícios"
+
+
+def hora(quando: str) -> str:
+    """'2026-12-27T08:05:59-03:00' -> '08:05'. O backend já manda no horário do Brasil."""
+    return f"{datetime.fromisoformat(quando):%H:%M}"
+
+
+def dia(quando: str, hoje: date | None = None) -> str:
+    """'Hoje', 'Ontem' ou '20/12/2026'."""
+    momento = datetime.fromisoformat(quando)
+    hoje = hoje or datetime.now(momento.tzinfo).date()  # "hoje" no mesmo fuso da mensagem
+    if momento.date() == hoje:
+        return "Hoje"
+    if momento.date() == hoje - timedelta(days=1):
+        return "Ontem"
+    return f"{momento:%d/%m/%Y}"
+
+
+def dia_ou_hora(quando: str) -> str:
+    """Para listas: '08:05' se foi hoje, senão o dia."""
+    nome = dia(quando)
+    return hora(quando) if nome == "Hoje" else nome
+
+
+def mensagens_novas(total: int) -> str:
+    if not total:
+        return "Nenhuma mensagem nova."
+    palavras = "mensagem nova" if total == 1 else "mensagens novas"
+    return f"Você tem {total} {palavras} da instrutora."

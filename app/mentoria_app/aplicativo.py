@@ -7,7 +7,11 @@ Rotas (como endereços de páginas):
     /biblioteca             Biblioteca      -> /biblioteca/7           exercício 7
     /treinos                Meus treinos    -> /treinos/5              ficha 5
                                             -> /treinos/5/exercicio/7  exercício 7
+    /mentoria               Chat com a instrutora
     /planos                 Planos e pagamento
+
+A instrutora tem outras telas principais:
+    /conversas              Conversas       -> /conversas/4            conversa 4
 
 Quem não entrou só vê / e /cadastro. Qualquer outra rota volta para /.
 """
@@ -16,12 +20,14 @@ import asyncio
 
 import flet as ft
 
-from mentoria_app import rotas
+from mentoria_app import rotas, tempo_real
 from mentoria_app.api import ClienteApi, ErroApi
 from mentoria_app.config import API_URL
 from mentoria_app.telas import (
     biblioteca,
     cadastro,
+    conversa,
+    conversas,
     entrar,
     exercicio,
     ficha,
@@ -31,7 +37,7 @@ from mentoria_app.telas import (
 )
 
 ROTAS_PUBLICAS = {"/": entrar.tela, "/cadastro": cadastro.tela}
-TELAS_DO_ALUNO = {
+TELAS = {
     "/inicio": inicio.tela,
     "/planos": planos.tela,
     "/biblioteca": biblioteca.tela,
@@ -39,6 +45,9 @@ TELAS_DO_ALUNO = {
     "/treinos": treinos.tela,
     "/treinos/{treino_id}": ficha.tela,
     "/treinos/{treino_id}/exercicio/{exercicio_id}": exercicio.tela,
+    "/mentoria": conversa.do_aluno,
+    "/conversas": conversas.tela,
+    "/conversas/{conversa_id}": conversa.da_instrutora,
 }
 
 
@@ -47,16 +56,22 @@ class Aplicativo:
         self.page = page
         self.cliente = ClienteApi(API_URL)  # sem token até o aluno entrar
         self.aluno: dict | None = None
+        self._escuta = None  # tarefa que ouve os avisos ao vivo
+        self._interessados = {}  # rota da tela -> função que recebe os avisos
 
     @property
     def logado(self) -> bool:
         return self.aluno is not None
 
+    @property
+    def instrutora(self) -> bool:
+        return bool(self.aluno and self.aluno.get("instrutora"))
+
     def mostrar_rota(self, *_) -> None:
         """Roda a cada troca de rota: monta a pilha de telas e mostra a de cima."""
         rota = self.page.route or "/"
         if self.logado:
-            self.page.views = self._pilha(rotas.cadeia(rota) or ["/inicio"])
+            self.page.views = self._pilha(rotas.telas_para(rota, self.instrutora))
         else:
             self.page.views = [ROTAS_PUBLICAS.get(rota, entrar.tela)(self)]
         self.page.update()
@@ -72,7 +87,7 @@ class Aplicativo:
 
     def _montar(self, rota: str) -> ft.View:
         modelo, parametros = rotas.encontrar(rota)
-        view = TELAS_DO_ALUNO[modelo](self, **parametros)
+        view = TELAS[modelo](self, **parametros)
         view.route = rota
         return view
 
@@ -89,12 +104,49 @@ class Aplicativo:
         """Depois do login ou cadastro: guarda o token e busca os dados do aluno."""
         self.cliente = self.cliente.autenticado(token)
         self.aluno = await asyncio.to_thread(self.cliente.eu)
+        self.ligar_ao_vivo()
+        if self.instrutora:
+            await self.ir(rotas.inicial(instrutora=True))
+            return
         assinatura = await asyncio.to_thread(self.cliente.minha_assinatura)
         # Sem assinatura ativa, o primeiro lugar útil é a tela de planos.
         ativa = assinatura is not None and assinatura["status"] == "ativa"
         await self.ir("/inicio" if ativa else "/planos")
 
+    # Avisos ao vivo
+
+    def ligar_ao_vivo(self) -> None:
+        """Começa a ouvir, se já não estiver ouvindo."""
+        if self.logado and (self._escuta is None or self._escuta.done()):
+            url = tempo_real.endereco(self.cliente.base_url)
+            self._escuta = self.page.run_task(
+                tempo_real.ouvir, url, self.cliente.token, self.receber
+            )
+
+    def desligar_ao_vivo(self) -> None:
+        if self._escuta is not None:
+            self._escuta.cancel()
+            self._escuta = None
+
+    def ao_desconectar(self, *_) -> None:
+        """Fechou a aba ou bloqueou o celular: não faz sentido continuar ouvindo."""
+        self.desligar_ao_vivo()
+
+    def ao_reconectar(self, *_) -> None:
+        self.ligar_ao_vivo()
+
+    def acompanhar(self, rota: str, funcao) -> None:
+        """A tela da `rota` quer receber os avisos enquanto estiver aberta."""
+        self._interessados = {**self._interessados, rota: funcao}
+
+    async def receber(self, aviso: dict) -> None:
+        abertas = {view.route for view in self.page.views}
+        self._interessados = {r: f for r, f in self._interessados.items() if r in abertas}
+        for funcao in self._interessados.values():
+            await funcao(aviso)
+
     async def sair(self) -> None:
+        self.desligar_ao_vivo()
         try:
             await asyncio.to_thread(self.cliente.sair)
         except ErroApi:

@@ -40,6 +40,8 @@ class MensagemSaida(Schema):
 
 
 class PaginaDeMensagens(Schema):
+    aluno: str
+    status: str
     mensagens: list[MensagemSaida]
     tem_mais: bool
 

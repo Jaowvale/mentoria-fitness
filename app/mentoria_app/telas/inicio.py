@@ -1,7 +1,7 @@
 """Tela 3: Início. Seu treino, próxima mentoria, avisos e mensagens novas.
 
-Mentoria, avisos e mensagens ainda usam dados de EXEMPLO (veja exemplos.py) e
-mostram o selo "exemplo". Saudação, assinatura e treino já vêm do backend.
+Mentoria e avisos ainda usam dados de EXEMPLO (veja exemplos.py) e mostram o selo
+"exemplo". Saudação, assinatura, treino e mensagens já vêm do backend.
 """
 
 import asyncio
@@ -43,6 +43,22 @@ def tela(app) -> ft.View:
             ]
         app.page.update()
 
+    mensagens = ft.Text("Carregando...")
+
+    async def carregar_mensagens(_=None):
+        try:
+            conversa = await asyncio.to_thread(app.cliente.minha_conversa)
+        except ErroApi as falha:
+            mensagens.value = str(falha)
+        else:
+            mensagens.value = formatacao.mensagens_novas(conversa["nao_lidas"])
+        app.page.update()
+
+    async def abrir_chat(_=None):
+        await app.ir("/mentoria")
+
+    app.acompanhar("/inicio", carregar_mensagens)
+    app.page.run_task(carregar_mensagens)
     app.page.run_task(carregar_assinatura)
     app.page.run_task(carregar_treino)
 
@@ -73,8 +89,7 @@ def tela(app) -> ft.View:
             ),
             c.cartao(
                 "Mensagens",
-                [ft.Text(f"Você tem {exemplos.MENSAGENS_NOVAS} mensagens novas da instrutora.")],
-                etiqueta=EXEMPLO,
+                [mensagens, ft.TextButton("Abrir o chat", on_click=abrir_chat)],
             ),
         ],
         acoes=[ft.TextButton("Sair", on_click=sair)],

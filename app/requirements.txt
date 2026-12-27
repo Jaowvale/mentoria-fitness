@@ -1,3 +1,4 @@
 flet[all]==1.2.1
 flet-webview==1.2.1
 httpx==0.29.0
+websockets==17.4

@@ -54,6 +54,8 @@ def pagina_de_mensagens(conversa: Conversa, antes_de: int | None = None) -> dict
     # Pede uma a mais só para saber se existe outra página.
     encontradas = list(mensagens[: MENSAGENS_POR_PAGINA + 1])
     return {
+        "aluno": conversa.aluno.nome,
+        "status": conversa.status,
         "mensagens": encontradas[:MENSAGENS_POR_PAGINA][::-1],
         "tem_mais": len(encontradas) > MENSAGENS_POR_PAGINA,
     }

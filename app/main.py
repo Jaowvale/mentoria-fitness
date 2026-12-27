@@ -17,6 +17,8 @@ def main(page: ft.Page) -> None:
     app = Aplicativo(page)
     page.on_route_change = app.mostrar_rota
     page.on_view_pop = app.voltar
+    page.on_disconnect = app.ao_desconectar
+    page.on_connect = app.ao_reconectar
     app.mostrar_rota()
 
 

@@ -16,7 +16,18 @@ MAES = {
     "/treinos": None,
     "/treinos/{treino_id}": "/treinos",
     "/treinos/{treino_id}/exercicio/{exercicio_id}": "/treinos/{treino_id}",
+    "/mentoria": None,
+    "/conversas": None,
+    "/conversas/{conversa_id}": "/conversas",
 }
+
+# Só organiza as telas. Quem protege os dados é o backend.
+SO_DO_ALUNO = {"/inicio", "/planos", "/mentoria"}
+SO_DA_INSTRUTORA = {"/conversas", "/conversas/{conversa_id}"}
+
+
+def inicial(instrutora: bool) -> str:
+    return "/conversas" if instrutora else "/inicio"
 
 
 def _padrao(modelo: str) -> re.Pattern:
@@ -45,3 +56,12 @@ def cadeia(rota: str) -> list[str]:
     mae = MAES[modelo]
     anteriores = cadeia(mae.format(**parametros)) if mae else []
     return [*anteriores, rota]
+
+
+def telas_para(rota: str, instrutora: bool) -> list[str]:
+    """A cadeia da rota, ou a tela inicial se ela não existir para este perfil."""
+    achada = encontrar(rota)
+    proibidas = SO_DO_ALUNO if instrutora else SO_DA_INSTRUTORA
+    if achada is None or achada[0] in proibidas:
+        return [inicial(instrutora)]
+    return cadeia(rota)

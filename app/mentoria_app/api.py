@@ -22,6 +22,7 @@ NOMES_DOS_CAMPOS = {
     "telefone": "telefone",
     "cpf": "CPF",
     "plano_id": "plano",
+    "texto": "mensagem",
 }
 
 
@@ -116,6 +117,30 @@ class ClienteApi:
 
     def treino(self, treino_id: int) -> dict:
         return self._pedir("GET", f"/conteudo/treinos/{treino_id}")
+
+    # Chat
+
+    def minha_conversa(self) -> dict:
+        return self._pedir("GET", "/mentoria/conversa")
+
+    def conversas(self) -> list[dict]:
+        """Só a instrutora."""
+        return self._pedir("GET", "/mentoria/conversas")
+
+    def mensagens(self, conversa_id: int, antes_de: int | None = None) -> dict:
+        """As mais recentes, ou as anteriores à mensagem `antes_de`."""
+        filtro = {"antes_de": antes_de} if antes_de else None
+        return self._pedir("GET", f"/mentoria/conversas/{conversa_id}/mensagens", params=filtro)
+
+    def enviar_mensagem(self, conversa_id: int, texto: str) -> dict:
+        caminho = f"/mentoria/conversas/{conversa_id}/mensagens"
+        return self._pedir("POST", caminho, json={"texto": texto})
+
+    def marcar_como_lida(self, conversa_id: int) -> None:
+        self._pedir("POST", f"/mentoria/conversas/{conversa_id}/lida")
+
+    def resolver_conversa(self, conversa_id: int) -> None:
+        self._pedir("POST", f"/mentoria/conversas/{conversa_id}/resolver")
 
     # Por dentro
 
