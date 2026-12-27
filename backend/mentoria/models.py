@@ -1,3 +1,5 @@
+import uuid
+
 from django.conf import settings
 from django.db import models
 
@@ -32,6 +34,11 @@ class Conversa(models.Model):
         return f"Conversa com {self.aluno.nome} ({self.get_status_display()})"
 
 
+def caminho_da_foto(mensagem, nome_original: str) -> str:
+    """Nome sorteado: o original pode dizer demais ("exame-da-ana.jpg")."""
+    return f"mentoria/fotos/{uuid.uuid4().hex}.jpg"
+
+
 class MensagemPrivada(models.Model):
     conversa = models.ForeignKey(
         Conversa, on_delete=models.CASCADE, related_name="mensagens", verbose_name="conversa"
@@ -43,8 +50,8 @@ class MensagemPrivada(models.Model):
         verbose_name="autor",
     )
     texto = models.TextField("texto", blank=True)
-    # Só foto no MVP; vídeo do aluno fica para a V2.
-    anexo = models.ImageField("foto", upload_to="mentoria/anexos/%Y/%m/", blank=True)
+    # Só foto no MVP; vídeo do aluno fica para a V2. Sai apenas pela API, com login.
+    anexo = models.ImageField("foto", upload_to=caminho_da_foto, blank=True)
     lida = models.BooleanField("lida", default=False)
     criada_em = models.DateTimeField("enviada em", auto_now_add=True)
 

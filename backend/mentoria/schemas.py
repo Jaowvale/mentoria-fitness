@@ -9,9 +9,14 @@ from ninja import Schema
 class MensagemSaida(Schema):
     id: int
     texto: str
+    tem_foto: bool
     da_instrutora: bool
     lida: bool
     criada_em: datetime
+
+    @staticmethod
+    def resolve_tem_foto(mensagem) -> bool:
+        return bool(mensagem.anexo)
 
     @staticmethod
     def resolve_da_instrutora(mensagem) -> bool:
@@ -44,6 +49,10 @@ class ConversaNaLista(MinhaConversa):
     @staticmethod
     def resolve_aluno(conversa) -> str:
         return conversa.aluno.nome
+
+    @staticmethod
+    def resolve_previa(conversa) -> str:
+        return conversa.previa or "📷 Foto"  # só mensagem com foto pode vir sem texto
 
     @staticmethod
     def resolve_ultima_mensagem(conversa) -> datetime:

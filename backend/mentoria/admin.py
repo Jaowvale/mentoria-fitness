@@ -6,8 +6,14 @@ from mentoria.models import Conversa, MensagemPrivada
 class MensagemPrivadaInline(admin.TabularInline):
     model = MensagemPrivada
     extra = 0
-    readonly_fields = ("autor", "texto", "anexo", "lida", "criada_em")
+    fields = ("autor", "texto", "foto", "lida", "criada_em")
+    readonly_fields = fields
     can_delete = False
+
+    @admin.display(description="foto")
+    def foto(self, mensagem):
+        """Sem link: a foto só abre pelo app, que confere quem está pedindo."""
+        return "📷 veja no app" if mensagem.anexo else "-"
 
     def has_add_permission(self, request, obj=None):
         return False

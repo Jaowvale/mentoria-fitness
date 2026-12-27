@@ -4,6 +4,7 @@ Cada ação grava no banco primeiro e só depois avisa os aparelhos conectados.
 Se o aviso falhar, a mensagem já está salva e aparece ao abrir a tela.
 """
 
+from django.core.files.base import ContentFile
 from django.db import transaction
 from django.db.models import Count, F, OuterRef, Q, QuerySet, Subquery
 from django.db.models.functions import Left
@@ -74,8 +75,13 @@ def recebidas_nao_lidas(conversa: Conversa, leitor: Aluno) -> QuerySet[MensagemP
 
 
 @transaction.atomic
-def enviar_mensagem(conversa: Conversa, autor: Aluno, texto: str) -> MensagemPrivada:
-    mensagem = MensagemPrivada.objects.create(conversa=conversa, autor=autor, texto=texto)
+def enviar_mensagem(
+    conversa: Conversa, autor: Aluno, texto: str, foto: ContentFile | None = None
+) -> MensagemPrivada:
+    """`foto` já vem pronta de `fotos.preparar`."""
+    mensagem = MensagemPrivada.objects.create(
+        conversa=conversa, autor=autor, texto=texto, anexo=foto or ""
+    )
     conversa.ultima_mensagem = mensagem.criada_em
     if autor.pk == conversa.aluno_id:
         conversa.status = Conversa.Status.ABERTA  # dúvida nova reabre a conversa

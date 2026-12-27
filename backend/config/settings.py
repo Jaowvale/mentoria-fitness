@@ -92,7 +92,8 @@ USE_TZ = True
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
-# Fotos enviadas no chat (no deploy isso vai para um armazenamento externo).
+# Fotos enviadas no chat. A pasta é privada: de propósito, nenhuma rota serve o
+# MEDIA_URL; as fotos saem só pela API (no deploy, vão para um armazenamento externo).
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 

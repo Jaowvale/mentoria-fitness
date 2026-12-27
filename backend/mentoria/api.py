@@ -4,23 +4,26 @@
 - GET  /api/mentoria/conversas                 todas as conversas (só a instrutora)
 - GET  /api/mentoria/conversas/{id}/mensagens  histórico, em páginas
 - POST /api/mentoria/conversas/{id}/mensagens  enviar
+- POST /api/mentoria/conversas/{id}/fotos      enviar foto, com ou sem legenda
+- GET  /api/mentoria/mensagens/{id}/foto       a foto de uma mensagem
 - POST /api/mentoria/conversas/{id}/lida       marcar as recebidas como lidas
 - POST /api/mentoria/conversas/{id}/resolver   encerrar o assunto (só a instrutora)
 
 Enviar é por aqui; receber na hora é pelo WebSocket (veja tempo_real.py).
 """
 
-from ninja import Router
+from django.http import HttpResponse
+from ninja import File, Form, Router, UploadedFile
 from ninja.errors import HttpError
 from ninja.responses import Status
 
 from cobranca.acesso import Recurso
-from config.validacao import MensagemEntrada
+from config.validacao import LegendaEntrada, MensagemEntrada
 from contas.auth import TokenAluno, exigir_acesso
 from contas.limites import LimitePorPessoa
 from contas.models import Aluno
-from mentoria import servicos
-from mentoria.models import Conversa
+from mentoria import fotos, servicos
+from mentoria.models import Conversa, MensagemPrivada
 from mentoria.schemas import (
     ConversaNaLista,
     MensagemSaida,
@@ -78,6 +81,37 @@ def ver_mensagens(request, conversa_id: int, antes_de: int | None = None):
 def enviar(request, conversa_id: int, dados: MensagemEntrada):
     conversa = _abrir(request.auth, conversa_id)
     return Status(201, servicos.enviar_mensagem(conversa, request.auth, dados.texto))
+
+
+@router.post(
+    "/conversas/{conversa_id}/fotos",
+    response={201: MensagemSaida},
+    throttle=[LimitePorPessoa("10/m", "fotos_enviadas")],
+)
+def enviar_foto(request, conversa_id: int, foto: File[UploadedFile], legenda: Form[LegendaEntrada]):
+    conversa = _abrir(request.auth, conversa_id)
+    try:
+        pronta = fotos.preparar(foto)
+    except fotos.FotoInvalida as erro:
+        raise HttpError(422, str(erro)) from erro
+    return Status(201, servicos.enviar_mensagem(conversa, request.auth, legenda.texto, pronta))
+
+
+# Limite próprio, mais folgado que o geral: abrir uma conversa pode pedir 30 fotos.
+@router.get("/mensagens/{mensagem_id}/foto", throttle=[LimitePorPessoa("300/m", "fotos_vistas")])
+def ver_foto(request, mensagem_id: int):
+    """Única saída das fotos: não existe endereço público para elas."""
+    mensagem = MensagemPrivada.objects.filter(pk=mensagem_id).exclude(anexo="").first()
+    if mensagem is None:
+        raise HttpError(404, "Foto não encontrada.")
+    _abrir(request.auth, mensagem.conversa_id)
+    try:
+        conteudo = mensagem.anexo.read()
+    except FileNotFoundError as erro:
+        raise HttpError(404, "Foto não encontrada.") from erro
+    resposta = HttpResponse(conteudo, content_type="image/jpeg")
+    resposta["Cache-Control"] = "private, no-store"  # ninguém no caminho guarda cópia
+    return resposta
 
 
 @router.post("/conversas/{conversa_id}/lida", response={204: None})
