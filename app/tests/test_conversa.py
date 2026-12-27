@@ -95,3 +95,11 @@ def test_aviso_de_outra_conversa_e_ignorado():
     )
 
     assert [m["id"] for m in tela.mensagens] == [1]
+
+
+def test_mensagem_de_sala_nao_atrapalha_o_chat():
+    tela = abrir(backend([]))
+
+    asyncio.run(tela.ao_receber({"tipo": "mensagem_sala", "sala_id": 4, "mensagem": {"id": 7}}))
+
+    assert [m["id"] for m in tela.mensagens] == [1]

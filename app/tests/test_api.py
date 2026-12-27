@@ -255,3 +255,27 @@ def test_chat_chama_as_rotas_certas():
         ("POST", "/conversas/4/lida", None),
         ("POST", "/conversas/4/resolver", None),
     ]
+
+
+# Comunidade
+
+
+@pytest.mark.parametrize(
+    ("chamar", "metodo", "caminho"),
+    [
+        (lambda c: c.salas(), "GET", "/api/comunidade/salas"),
+        (lambda c: c.avisos(), "GET", "/api/comunidade/avisos"),
+        (lambda c: c.mensagens_da_sala(3), "GET", "/api/comunidade/salas/3/mensagens"),
+        (lambda c: c.enviar_na_sala(3, "Oi"), "POST", "/api/comunidade/salas/3/mensagens"),
+    ],
+)
+def test_rotas_da_comunidade(chamar, metodo, caminho):
+    pedidos = []
+
+    def responder(requisicao):
+        pedidos.append((requisicao.method, requisicao.url.path))
+        return httpx.Response(200, json=[])
+
+    chamar(cliente_com(responder))
+
+    assert pedidos == [(metodo, caminho)]

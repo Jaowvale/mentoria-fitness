@@ -37,3 +37,29 @@ def test_tem_recebida_nao_lida():
     assert historico.tem_nova_para(dela, instrutora=False) is True
     assert historico.tem_nova_para(dela, instrutora=True) is False
     assert historico.tem_nova_para([msg(1, da_instrutora=True, lida=True)], False) is False
+
+
+# Recarregar depois de uma queda
+
+
+def m(numero):
+    return {"id": numero}
+
+
+def test_atualizar_junta_quando_as_paginas_se_encontram():
+    pagina = {"mensagens": [m(2), m(3)], "tem_mais": True}
+
+    assert historico.atualizar([m(1), m(2)], False, pagina) == ([m(1), m(2), m(3)], False)
+
+
+def test_atualizar_recomeca_se_ficou_um_buraco():
+    """Ficou fora enquanto a turma mandou dezenas: juntar esconderia as do meio."""
+    pagina = {"mensagens": [m(50), m(51)], "tem_mais": True}
+
+    assert historico.atualizar([m(1), m(2)], False, pagina) == ([m(50), m(51)], True)
+
+
+def test_atualizar_nao_perde_a_que_chegou_ao_vivo_antes_da_pagina():
+    pagina = {"mensagens": [m(1), m(2)], "tem_mais": True}
+
+    assert historico.atualizar([m(3)], False, pagina) == ([m(1), m(2), m(3)], True)
