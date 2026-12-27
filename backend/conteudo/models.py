@@ -1,5 +1,9 @@
+from datetime import datetime, timedelta
+
 from django.conf import settings
+from django.core.validators import MaxValueValidator, MinValueValidator, URLValidator
 from django.db import models
+from django.utils import timezone
 
 from cobranca.models import Nivel
 
@@ -162,9 +166,24 @@ class ItemTreino(models.Model):
 class Mentoria(models.Model):
     """Encontro ao vivo. No MVP, o link é do Google Meet."""
 
+    ABRE_ANTES = timedelta(minutes=15)
+    DURACAO_MAXIMA_MINUTOS = 8 * 60
+
     titulo = models.CharField("título", max_length=150)
     inicio = models.DateTimeField("início")
-    link_ou_sala = models.CharField("link ou sala", max_length=300)
+    duracao_minutos = models.PositiveSmallIntegerField(
+        "duração (minutos)",
+        default=60,
+        validators=[MinValueValidator(5), MaxValueValidator(DURACAO_MAXIMA_MINUTOS)],
+    )
+    # O app abre este endereço no celular do aluno: só https, nada de "javascript:".
+    link_ou_sala = models.CharField(
+        "link do Google Meet",
+        max_length=300,
+        validators=[URLValidator(schemes=["https"], message="Cole o link que começa com https://")],
+        help_text="Crie a reunião em meet.google.com e cole o link aqui. O aluno inscrito "
+        "só vê o link 15 minutos antes do início.",
+    )
     gravacao = models.URLField("link da gravação", blank=True)
 
     class Meta:
@@ -173,7 +192,24 @@ class Mentoria(models.Model):
         ordering = ["-inicio"]
 
     def __str__(self):
-        return f"{self.titulo} ({self.inicio:%d/%m/%Y %H:%M})"
+        return f"{self.titulo} ({timezone.localtime(self.inicio):%d/%m/%Y %H:%M})"
+
+    @property
+    def fim(self) -> datetime:
+        return self.inicio + timedelta(minutes=self.duracao_minutos)
+
+    @property
+    def comecou(self) -> bool:
+        return timezone.now() >= self.inicio
+
+    @property
+    def terminou(self) -> bool:
+        return timezone.now() >= self.fim
+
+    @property
+    def sala_aberta(self) -> bool:
+        """De 15 minutos antes do início até o fim."""
+        return self.inicio - self.ABRE_ANTES <= timezone.now() < self.fim
 
 
 class Inscricao(models.Model):

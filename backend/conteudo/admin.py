@@ -2,6 +2,7 @@ from pathlib import Path
 
 from django import forms
 from django.contrib import admin, messages
+from django.db.models import Count
 
 from conteudo import salas, servicos
 from conteudo.bunny import ErroBunny
@@ -163,5 +164,14 @@ class InscricaoInline(admin.TabularInline):
 
 @admin.register(Mentoria)
 class MentoriaAdmin(admin.ModelAdmin):
-    list_display = ("titulo", "inicio", "link_ou_sala")
+    list_display = ("titulo", "inicio", "duracao_minutos", "inscritos")
+    search_fields = ("titulo",)
+    date_hierarchy = "inicio"
     inlines = [InscricaoInline]
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).annotate(total_de_inscritos=Count("inscricoes"))
+
+    @admin.display(description="inscritos", ordering="total_de_inscritos")
+    def inscritos(self, mentoria) -> int:
+        return mentoria.total_de_inscritos
