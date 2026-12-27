@@ -38,3 +38,20 @@ def test_rota_desconhecida(rota):
 )
 def test_cadeia_diz_para_onde_voltar(rota, esperado):
     assert rotas.cadeia(rota) == esperado
+
+
+@pytest.mark.parametrize(
+    ("rota", "instrutora", "esperado"),
+    [
+        ("/mentoria", False, ["/mentoria"]),
+        ("/conversas/4", True, ["/conversas", "/conversas/4"]),
+        ("/treinos/5", True, ["/treinos", "/treinos/5"]),
+        # Tela do outro perfil ou inexistente: cai na tela inicial de quem entrou.
+        ("/conversas/4", False, ["/inicio"]),
+        ("/inicio", True, ["/conversas"]),
+        ("/nada", False, ["/inicio"]),
+        ("/nada", True, ["/conversas"]),
+    ],
+)
+def test_cada_perfil_tem_as_suas_telas(rota, instrutora, esperado):
+    assert rotas.telas_para(rota, instrutora) == esperado

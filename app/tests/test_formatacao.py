@@ -1,5 +1,7 @@
 """Textos que o aluno vê: preço, data e status em português."""
 
+from datetime import date
+
 import pytest
 
 from mentoria_app import formatacao
@@ -65,3 +67,31 @@ def test_series(series, repeticoes, texto):
 )
 def test_total_de_exercicios(total, texto):
     assert formatacao.total_de_exercicios(total) == texto
+
+
+@pytest.mark.parametrize(
+    ("quando", "esperado"),
+    [
+        ("2026-12-27T08:05:00-03:00", "Hoje"),
+        ("2026-12-26T23:59:00-03:00", "Ontem"),
+        ("2026-12-20T10:00:00-03:00", "20/12/2026"),
+    ],
+)
+def test_dia_da_mensagem(quando, esperado):
+    assert formatacao.dia(quando, hoje=date(2026, 12, 27)) == esperado
+
+
+def test_hora_da_mensagem():
+    assert formatacao.hora("2026-12-27T08:05:59.123456-03:00") == "08:05"
+
+
+@pytest.mark.parametrize(
+    ("total", "esperado"),
+    [
+        (0, "Nenhuma mensagem nova."),
+        (1, "Você tem 1 mensagem nova da instrutora."),
+        (3, "Você tem 3 mensagens novas da instrutora."),
+    ],
+)
+def test_mensagens_novas(total, esperado):
+    assert formatacao.mensagens_novas(total) == esperado

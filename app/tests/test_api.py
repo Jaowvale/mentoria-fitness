@@ -223,3 +223,35 @@ def test_sem_plano_o_erro_guarda_o_403_para_a_tela_oferecer_os_planos():
         cliente.exercicios()
 
     assert erro.value.status == 403
+
+
+# Chat
+
+
+def test_chat_chama_as_rotas_certas():
+    pedidos = []
+
+    def responder(requisicao):
+        corpo = json.loads(requisicao.content) if requisicao.content else None
+        caminho = requisicao.url.raw_path.decode().removeprefix("/api/mentoria")
+        pedidos.append((requisicao.method, caminho, corpo))
+        return httpx.Response(204) if requisicao.method == "POST" else httpx.Response(200, json=[])
+
+    cliente = cliente_com(responder, token="abc")
+    cliente.minha_conversa()
+    cliente.conversas()
+    cliente.mensagens(4)
+    cliente.mensagens(4, antes_de=90)
+    cliente.enviar_mensagem(4, "Oi")
+    cliente.marcar_como_lida(4)
+    cliente.resolver_conversa(4)
+
+    assert pedidos == [
+        ("GET", "/conversa", None),
+        ("GET", "/conversas", None),
+        ("GET", "/conversas/4/mensagens", None),
+        ("GET", "/conversas/4/mensagens?antes_de=90", None),
+        ("POST", "/conversas/4/mensagens", {"texto": "Oi"}),
+        ("POST", "/conversas/4/lida", None),
+        ("POST", "/conversas/4/resolver", None),
+    ]

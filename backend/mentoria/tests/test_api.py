@@ -205,3 +205,9 @@ def test_o_app_sabe_se_quem_entrou_e_a_instrutora(client, request, quem):
     cabecalho = {"HTTP_AUTHORIZATION": f"Bearer {Token.objects.emitir(pessoa)}"}
 
     assert client.get("/api/contas/eu", **cabecalho).json()["instrutora"] is (quem == "instrutora")
+
+
+def test_a_pagina_diz_com_quem_e_a_conversa(client, conversa, auth_instrutora):
+    pagina = client.get(mensagens(conversa), **auth_instrutora).json()
+
+    assert (pagina["aluno"], pagina["status"]) == ("Ana Souza", "aberta")
