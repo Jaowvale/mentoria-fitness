@@ -195,6 +195,22 @@ def test_se_a_foto_for_recusada_ela_e_o_texto_continuam_la():
     assert tela.erro.value == "Envie uma foto em JPG, PNG ou WebP."
 
 
+def test_foto_escolhida_durante_um_envio_nao_se_perde():
+    servidor = backend([])
+
+    def responder(requisicao):
+        if requisicao.url.path.endswith("/fotos"):
+            tela._trocar_foto(b"outra-foto")  # a pessoa já escolheu a próxima
+        return servidor(requisicao)
+
+    tela = abrir(responder)
+    asyncio.run(tela.ao_escolher_foto(BYTES))
+
+    asyncio.run(tela.ao_enviar())
+
+    assert tela.foto == b"outra-foto"
+
+
 def test_cada_foto_e_baixada_uma_vez_so():
     """A lista é redesenhada a cada mensagem; a foto não pode vir de novo pela internet."""
     com_foto = {**MENSAGEM, "tem_foto": True, "lida": True}

@@ -4,12 +4,13 @@ import io
 from pathlib import Path
 
 import pytest
+from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
 from PIL import Image
 
 from cobranca.models import Assinatura
 from contas.models import Aluno, Token
-from mentoria import fotos
+from mentoria import fotos, servicos
 from mentoria.models import Conversa, MensagemPrivada
 
 pytestmark = pytest.mark.django_db
@@ -117,6 +118,15 @@ def test_foto_grande_e_reduzida(client, conversa, auth):
     assert Image.open(io.BytesIO(ver(client, numero, auth).content)).size == (1600, 1200)
 
 
+def test_foto_boa_com_dados_escondidos_estragados_entra(client, conversa, auth):
+    """Alguns celulares e editores gravam o EXIF torto; a imagem continua boa."""
+    modelo, estragado = b"\x01\x10\x00\x02", b"\x01\x02\x00\x02"
+    conteudo = foto_de_celular().replace(modelo, estragado, 1)
+    assert conteudo != foto_de_celular()
+
+    assert enviar(client, conversa, conteudo, auth).status_code == 201
+
+
 # O que não entra
 
 
@@ -195,6 +205,8 @@ def test_outro_aluno_nao_ve_nem_envia(client, foto, conversa, plano_premium):
     do_beto = {"HTTP_AUTHORIZATION": f"Bearer {Token.objects.emitir(beto)}"}
 
     assert ver(client, foto, do_beto).status_code == 404
+    # A resposta não conta nem que a foto existe.
+    assert ver(client, foto, do_beto).json() == ver(client, 999_999, do_beto).json()
     assert enviar(client, conversa, imagem(), do_beto).status_code == 404
 
 
@@ -220,6 +232,22 @@ def test_o_arquivo_nao_abre_pelo_endereco_nem_pelo_painel(client, foto, admin_cl
 
 
 # Apagar
+
+
+def test_se_o_banco_recusar_a_mensagem_a_foto_nao_fica_perdida_no_disco(
+    conversa, settings, monkeypatch
+):
+    def falhar(*_, **__):
+        raise RuntimeError("banco caiu")
+
+    monkeypatch.setattr(servicos, "_avisar", falhar)
+    foto = fotos.preparar(ContentFile(imagem()))
+
+    with pytest.raises(RuntimeError):
+        servicos.enviar_mensagem(conversa, conversa.aluno, "", foto)
+
+    assert not MensagemPrivada.objects.exists()
+    assert arquivos_guardados(settings) == []
 
 
 def test_apagar_a_conta_apaga_o_arquivo(
