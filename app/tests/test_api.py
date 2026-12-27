@@ -1,0 +1,159 @@
+"""Cliente da API: o "telefone" do app para falar com o backend.
+
+Os testes usam um servidor falso (httpx.MockTransport): nada sai do computador,
+e dá para simular qualquer resposta, inclusive erros e falta de internet.
+"""
+
+import json
+
+import httpx
+import pytest
+
+from mentoria_app.api import ClienteApi, ErroApi
+
+BASE = "http://servidor-de-teste/api"
+
+
+def cliente_com(responder, token=None):
+    """Cria um cliente cujo "servidor" é a função `responder`."""
+    return ClienteApi(BASE, token=token, transport=httpx.MockTransport(responder))
+
+
+def responde(status, corpo=None):
+    return lambda requisicao: httpx.Response(status, json=corpo)
+
+
+# Entrar e cadastrar
+
+
+def test_entrar_envia_email_e_senha_e_devolve_o_token():
+    enviados = []
+
+    def responder(requisicao):
+        enviados.append((requisicao.url.path, json.loads(requisicao.content)))
+        return httpx.Response(200, json={"token": "abc123"})
+
+    token = cliente_com(responder).entrar("ana@exemplo.com", "Treino#Forte2026")
+
+    assert token == "abc123"
+    assert enviados == [
+        ("/api/contas/login", {"email": "ana@exemplo.com", "senha": "Treino#Forte2026"})
+    ]
+
+
+def test_senha_errada_mostra_a_mensagem_do_servidor():
+    cliente = cliente_com(responde(401, {"detail": "E-mail ou senha incorretos."}))
+
+    with pytest.raises(ErroApi, match="E-mail ou senha incorretos."):
+        cliente.entrar("ana@exemplo.com", "errada")
+
+
+def test_cadastrar_envia_o_consentimento_e_devolve_token_e_aluno():
+    enviados = []
+
+    def responder(requisicao):
+        enviados.append(json.loads(requisicao.content))
+        aluno = {"id": 1, "nome": "Ana", "email": "ana@exemplo.com", "telefone": ""}
+        return httpx.Response(201, json={"token": "abc123", "aluno": aluno})
+
+    resposta = cliente_com(responder).cadastrar(
+        nome="Ana", email="ana@exemplo.com", senha="Treino#Forte2026", aceita_termos=True
+    )
+
+    assert resposta["token"] == "abc123"
+    assert enviados[0]["aceita_termos"] is True
+
+
+# Mensagens de erro em português, sem detalhes técnicos
+
+
+def test_varias_mensagens_do_servidor_viram_uma_por_linha():
+    corpo = {"detail": ["Esta senha é muito curta.", "Esta senha é muito comum."]}
+    cliente = cliente_com(responde(400, corpo))
+
+    with pytest.raises(ErroApi) as erro:
+        cliente.cadastrar(nome="Ana", email="a@b.com", senha="123", aceita_termos=True)
+
+    assert str(erro.value) == "Esta senha é muito curta.\nEsta senha é muito comum."
+
+
+def test_campo_invalido_vira_mensagem_amigavel():
+    # 422 é o erro do Ninja para JSON fora do formato; o corpo é técnico demais para o aluno.
+    corpo = {"detail": [{"loc": ["body", "dados", "email"], "msg": "value is not valid"}]}
+    cliente = cliente_com(responde(422, corpo))
+
+    with pytest.raises(ErroApi, match="Confira o campo: email"):
+        cliente.entrar("nao-e-email", "x")
+
+
+def test_muitas_tentativas_pede_para_esperar():
+    cliente = cliente_com(responde(429, {"detail": "Too Many Requests"}))
+
+    with pytest.raises(ErroApi, match="Muitas tentativas"):
+        cliente.entrar("ana@exemplo.com", "x")
+
+
+def test_erro_no_servidor_nao_mostra_detalhe_tecnico():
+    cliente = cliente_com(lambda requisicao: httpx.Response(500, text="Traceback ..."))
+
+    with pytest.raises(ErroApi) as erro:
+        cliente.planos()
+
+    assert "Traceback" not in str(erro.value)
+    assert "servidor" in str(erro.value)
+
+
+def test_sem_internet_vira_mensagem_amigavel():
+    def responder(requisicao):
+        raise httpx.ConnectError("falhou", request=requisicao)
+
+    with pytest.raises(ErroApi, match="Sem conexão"):
+        cliente_com(responder).planos()
+
+
+# Rotas que exigem login
+
+
+def test_cliente_autenticado_envia_o_token():
+    cabecalhos = []
+
+    def responder(requisicao):
+        cabecalhos.append(requisicao.headers.get("authorization"))
+        return httpx.Response(200, json={"id": 1, "nome": "Ana", "email": "a@b.com"})
+
+    cliente_com(responder).autenticado("abc123").eu()
+
+    assert cabecalhos == ["Bearer abc123"]
+
+
+def test_autenticado_cria_outro_cliente_sem_mudar_o_original():
+    original = cliente_com(responde(200, {}))
+
+    novo = original.autenticado("abc123")
+
+    assert original.token is None
+    assert novo.token == "abc123"
+
+
+def test_sem_assinatura_devolve_none():
+    cliente = cliente_com(responde(404, {"detail": "Você ainda não tem assinatura."}), "abc")
+
+    assert cliente.minha_assinatura() is None
+
+
+def test_assinar_envia_plano_e_cpf():
+    enviados = []
+
+    def responder(requisicao):
+        enviados.append((requisicao.url.path, json.loads(requisicao.content)))
+        return httpx.Response(201, json={"id": 1, "status": "pendente", "link_pagamento": "x"})
+
+    cliente_com(responder, token="abc").assinar(plano_id=2, cpf="529.982.247-25")
+
+    assert enviados == [("/api/cobranca/assinar", {"plano_id": 2, "cpf": "529.982.247-25"})]
+
+
+def test_planos_devolve_a_lista():
+    planos = [{"id": 1, "nome": "Básico", "nivel": "basico", "preco_mensal": "49.90"}]
+
+    assert cliente_com(responde(200, planos)).planos() == planos

@@ -1,0 +1,14 @@
+# App do aluno (Flet). Separado do backend: só conversa com ele pela API.
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+# O app não usa Django: desliga o plugin pytest-django, que está no mesmo ambiente.
+addopts = "-p no:django"
+pythonpath = ["."]
+testpaths = ["tests"]
