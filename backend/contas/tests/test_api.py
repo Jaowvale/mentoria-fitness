@@ -209,3 +209,31 @@ def test_apagar_conta_exige_senha_certa(client, aluno, auth):
 
     assert resposta.status_code == 401
     assert Aluno.objects.filter(pk=aluno.pk).exists()
+
+
+# Entradas estranhas e sessão vencida
+
+
+@pytest.mark.parametrize("campo", ["nome", "telefone"])
+def test_cadastro_com_caractere_nulo_e_recusado(client, db, campo):
+    """O Postgres não aceita o caractere nulo: sem a checagem, viraria erro 500."""
+    dados = {
+        "nome": "Bia Lima",
+        "email": "bia@exemplo.com",
+        "senha": "Treino#Forte2026",
+        "telefone": "",
+        "aceita_termos": True,
+    }
+    estranho = {**dados, campo: "abc\x00"}
+
+    resposta = client.post("/api/contas/cadastro", estranho, content_type="application/json")
+
+    assert resposta.status_code == 422
+
+
+def test_sessao_vencida_responde_em_portugues(client, db):
+    """O app mostra este texto direto para o aluno."""
+    resposta = client.get(EU, HTTP_AUTHORIZATION="Bearer inventado")
+
+    assert resposta.status_code == 401
+    assert resposta.json() == {"detail": "Sua sessão expirou. Entre de novo."}

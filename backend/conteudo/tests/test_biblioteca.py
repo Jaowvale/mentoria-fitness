@@ -163,3 +163,10 @@ def test_o_id_do_bunny_nunca_sai_na_api(client, auth, aluno_basico, exercicios):
 
 def test_exercicio_inexistente(client, auth, aluno_basico):
     assert client.get(f"{LISTA}/9999", **auth).status_code == 404
+
+
+def test_busca_com_caractere_nulo_e_recusada_sem_derrubar(client, aluno_basico, auth):
+    """O Postgres não aceita o caractere nulo: sem a checagem, viraria erro 500."""
+    resposta = client.get(LISTA, {"busca": "leg\x00"}, **auth)
+
+    assert resposta.status_code == 422
