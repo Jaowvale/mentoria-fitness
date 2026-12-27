@@ -10,13 +10,15 @@ import re
 # rota -> rota mãe (None = tela principal, com o menu embaixo)
 MAES = {
     "/inicio": None,
-    "/planos": None,
+    "/planos": "/inicio",
     "/biblioteca": None,
     "/biblioteca/{exercicio_id}": "/biblioteca",
     "/treinos": None,
     "/treinos/{treino_id}": "/treinos",
     "/treinos/{treino_id}/exercicio/{exercicio_id}": "/treinos/{treino_id}",
     "/mentoria": None,
+    "/comunidade": None,
+    "/comunidade/{sala_id}": "/comunidade",
     "/conversas": None,
     "/conversas/{conversa_id}": "/conversas",
 }

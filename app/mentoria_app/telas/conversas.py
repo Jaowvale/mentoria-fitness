@@ -14,7 +14,7 @@ ROTA = "/conversas"
 def tela(app) -> ft.View:
     lista = ft.Column([c.esperando()], spacing=8)
 
-    async def carregar(_=None):
+    async def carregar():
         try:
             conversas = await asyncio.to_thread(app.cliente.conversas)
         except ErroApi as falha:
@@ -28,7 +28,11 @@ def tela(app) -> ft.View:
     async def sair(_=None):
         await app.sair()
 
-    app.acompanhar(ROTA, carregar)  # qualquer aviso muda a ordem, a prévia ou o contador
+    async def ao_receber(aviso):
+        if aviso["tipo"] != "mensagem_sala":  # os outros mudam a ordem, a prévia ou o contador
+            await carregar()
+
+    app.acompanhar(ROTA, ao_receber)
     app.page.run_task(carregar)
     return c.tela(
         ROTA,
@@ -46,24 +50,14 @@ def _item(app, conversa: dict) -> ft.Card:
     nao_lidas = conversa["nao_lidas"]
     quando = formatacao.dia_ou_hora(conversa["ultima_mensagem"])
     situacao = " · resolvida" if conversa["status"] == "resolvida" else ""
-    return ft.Card(
-        content=ft.ListTile(
-            leading=ft.Icon(ft.Icons.MARK_CHAT_UNREAD if nao_lidas else ft.Icons.CHAT_OUTLINED),
-            title=ft.Text(
-                conversa["aluno"], weight=ft.FontWeight.BOLD if nao_lidas else ft.FontWeight.NORMAL
-            ),
-            subtitle=ft.Text(conversa["previa"], max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
-            trailing=ft.Column(
-                [
-                    ft.Text(f"{quando}{situacao}", size=11),
-                    *(
-                        [c.selo(f"{nao_lidas} nova{'s' if nao_lidas > 1 else ''}")]
-                        * bool(nao_lidas)
-                    ),
-                ],
-                tight=True,
-                horizontal_alignment=ft.CrossAxisAlignment.END,
-            ),
-            on_click=abrir,
-        )
+    ao_lado = [ft.Text(f"{quando}{situacao}", size=11)]
+    if nao_lidas:
+        ao_lado.append(c.selo(f"{nao_lidas} nova{'s' if nao_lidas > 1 else ''}"))
+    return c.item_de_conversa(
+        ft.Icons.MARK_CHAT_UNREAD if nao_lidas else ft.Icons.CHAT_OUTLINED,
+        conversa["aluno"],
+        conversa["previa"],
+        ao_lado,
+        abrir,
+        destaque=bool(nao_lidas),
     )

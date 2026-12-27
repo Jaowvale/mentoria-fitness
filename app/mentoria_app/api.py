@@ -142,6 +142,23 @@ class ClienteApi:
     def resolver_conversa(self, conversa_id: int) -> None:
         self._pedir("POST", f"/mentoria/conversas/{conversa_id}/resolver")
 
+    # Comunidade
+
+    def salas(self) -> list[dict]:
+        return self._pedir("GET", "/comunidade/salas")
+
+    def avisos(self) -> list[dict]:
+        """Mensagens fixadas pela instrutora nas salas do plano."""
+        return self._pedir("GET", "/comunidade/avisos")
+
+    def mensagens_da_sala(self, sala_id: int, antes_de: int | None = None) -> dict:
+        filtro = {"antes_de": antes_de} if antes_de else None
+        return self._pedir("GET", f"/comunidade/salas/{sala_id}/mensagens", params=filtro)
+
+    def enviar_na_sala(self, sala_id: int, texto: str) -> dict:
+        caminho = f"/comunidade/salas/{sala_id}/mensagens"
+        return self._pedir("POST", caminho, json={"texto": texto})
+
     # Por dentro
 
     def _pedir(

@@ -8,16 +8,18 @@ from mentoria_app.api import ErroApi
 SEM_LOGIN = 401
 SEM_PERMISSAO = 403
 
-# Menu de baixo: ao alcance do polegar, como nos apps de celular.
+# Menu de baixo: ao alcance do polegar, como nos apps de celular. No máximo 5 itens,
+# senão os nomes não cabem.
 MENU = [
     ("/inicio", "Início", ft.Icons.HOME_OUTLINED, ft.Icons.HOME),
     ("/biblioteca", "Biblioteca", ft.Icons.VIDEO_LIBRARY_OUTLINED, ft.Icons.VIDEO_LIBRARY),
     ("/treinos", "Treinos", ft.Icons.FITNESS_CENTER_OUTLINED, ft.Icons.FITNESS_CENTER),
+    ("/comunidade", "Comunidade", ft.Icons.GROUPS_OUTLINED, ft.Icons.GROUPS),
     ("/mentoria", "Chat", ft.Icons.CHAT_OUTLINED, ft.Icons.CHAT),
-    ("/planos", "Plano", ft.Icons.CARD_MEMBERSHIP_OUTLINED, ft.Icons.CARD_MEMBERSHIP),
 ]
 MENU_DA_INSTRUTORA = [
     ("/conversas", "Conversas", ft.Icons.CHAT_OUTLINED, ft.Icons.CHAT),
+    ("/comunidade", "Comunidade", ft.Icons.GROUPS_OUTLINED, ft.Icons.GROUPS),
     *[item for item in MENU if item[0] in ("/biblioteca", "/treinos")],
 ]
 
@@ -76,6 +78,22 @@ def item_de_lista(icone, titulo: str, detalhe: str, ao_tocar=None) -> ft.Card:
             title=ft.Text(titulo),
             subtitle=ft.Text(detalhe),
             trailing=ft.Icon(ft.Icons.CHEVRON_RIGHT) if ao_tocar else None,
+            on_click=ao_tocar,
+        )
+    )
+
+
+def item_de_conversa(
+    icone, titulo: str, previa: str, ao_lado: list, ao_tocar, destaque: bool = False
+) -> ft.Card:
+    """Linha de uma lista de conversas ou salas: nome, começo da última mensagem e hora."""
+    peso = ft.FontWeight.BOLD if destaque else ft.FontWeight.NORMAL
+    return ft.Card(
+        content=ft.ListTile(
+            leading=ft.Icon(icone),
+            title=ft.Text(titulo, weight=peso),
+            subtitle=ft.Text(previa, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
+            trailing=ft.Column(ao_lado, tight=True, horizontal_alignment=ft.CrossAxisAlignment.END),
             on_click=ao_tocar,
         )
     )

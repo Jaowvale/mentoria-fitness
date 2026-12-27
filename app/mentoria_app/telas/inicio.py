@@ -1,7 +1,7 @@
 """Tela 3: Início. Seu treino, próxima mentoria, avisos e mensagens novas.
 
-Mentoria e avisos ainda usam dados de EXEMPLO (veja exemplos.py) e mostram o selo
-"exemplo". Saudação, assinatura, treino e mensagens já vêm do backend.
+A mentoria ainda usa dados de EXEMPLO (veja exemplos.py) e mostra o selo "exemplo".
+Todo o resto já vem do backend.
 """
 
 import asyncio
@@ -45,7 +45,7 @@ def tela(app) -> ft.View:
 
     mensagens = ft.Text("Carregando...")
 
-    async def carregar_mensagens(_=None):
+    async def carregar_mensagens():
         try:
             conversa = await asyncio.to_thread(app.cliente.minha_conversa)
         except ErroApi as falha:
@@ -57,7 +57,29 @@ def tela(app) -> ft.View:
     async def abrir_chat(_=None):
         await app.ir("/mentoria")
 
-    app.acompanhar("/inicio", carregar_mensagens)
+    avisos = ft.Column([ft.Text("Carregando...")], spacing=8)
+
+    async def carregar_avisos():
+        try:
+            fixados = await asyncio.to_thread(app.cliente.avisos)
+        except ErroApi as falha:
+            avisos.controls = [ft.Text(str(falha))]
+        else:
+            avisos.controls = [ft.Text(f"📌 {aviso['texto']}") for aviso in fixados] or [
+                ft.Text("Nenhum aviso por enquanto.")
+            ]
+        app.page.update()
+
+    async def ao_receber(aviso):
+        da_sala = aviso["tipo"] == "mensagem_sala"
+        if not da_sala:
+            await carregar_mensagens()
+        # Só a instrutora publica aviso; conversa de colega não precisa recarregar nada.
+        if aviso["tipo"] == "conectado" or (da_sala and aviso["mensagem"]["da_instrutora"]):
+            await carregar_avisos()
+
+    app.acompanhar("/inicio", ao_receber)
+    app.page.run_task(carregar_avisos)
     app.page.run_task(carregar_mensagens)
     app.page.run_task(carregar_assinatura)
     app.page.run_task(carregar_treino)
@@ -84,8 +106,7 @@ def tela(app) -> ft.View:
             ),
             c.cartao(
                 "Avisos da instrutora",
-                [ft.Text(f"📌 {aviso}") for aviso in exemplos.AVISOS_FIXADOS],
-                etiqueta=EXEMPLO,
+                [avisos],
             ),
             c.cartao(
                 "Mensagens",

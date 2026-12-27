@@ -111,7 +111,8 @@ def _montar(modulo, responder):
     """Monta uma tela e roda as cargas que ela pediu."""
     app = app_do_aluno(responder)
     cargas = []
-    app.page.run_task = lambda funcao, *_: cargas.append(funcao)
+    # Com argumentos é a escuta ao vivo, que ficaria esperando um servidor.
+    app.page.run_task = lambda funcao, *args: None if args else cargas.append(funcao)
     view = modulo.tela(app)
     for carga in cargas:
         asyncio.run(carga())

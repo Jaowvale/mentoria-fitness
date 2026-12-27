@@ -14,6 +14,20 @@ def juntar(*listas: list[dict]) -> list[dict]:
     return [por_id[numero] for numero in sorted(por_id)]
 
 
+def atualizar(atuais: list[dict], tem_mais: bool, pagina: dict) -> tuple[list[dict], bool]:
+    """O que mostrar ao receber de novo a página mais recente: (mensagens, tem_mais).
+
+    Se ela encosta no que já estava na tela, junta. Se não encosta, faltam mensagens
+    no meio: recomeça pela página, e o botão "Ver mensagens antigas" traz o resto.
+    """
+    recentes = pagina["mensagens"]
+    if {m["id"] for m in atuais} & {m["id"] for m in recentes}:
+        return juntar(atuais, recentes), tem_mais
+    ultima = recentes[-1]["id"] if recentes else 0
+    chegaram_ao_vivo = [m for m in atuais if m["id"] > ultima]
+    return juntar(recentes, chegaram_ao_vivo), pagina["tem_mais"]
+
+
 def marcar_lidas(mensagens: list[dict], da_instrutora: bool) -> list[dict]:
     """Marca como lidas as mensagens escritas por um dos lados."""
     return [
