@@ -113,17 +113,18 @@ TOKEN_VALIDADE_DIAS = env.int("TOKEN_VALIDADE_DIAS", default=30)
 ASAAS_API_KEY = os.environ.get("ASAAS_API_KEY", "").strip()
 ASAAS_BASE_URL = env("ASAAS_BASE_URL", default="https://api-sandbox.asaas.com/v3")
 # Token que o Asaas manda no cabeçalho do webhook. Vazio = recusa todos os webhooks.
-ASAAS_WEBHOOK_TOKEN = env("ASAAS_WEBHOOK_TOKEN", default="")
+ASAAS_WEBHOOK_TOKEN = env("ASAAS_WEBHOOK_TOKEN", default="").strip()
 
 # Dias de atraso tolerados antes de bloquear o acesso.
 # PROVISÓRIO: valor ainda a definir com a instrutora.
 DIAS_TOLERANCIA_ATRASO = env.int("DIAS_TOLERANCIA_ATRASO", default=3)
 
 # Bunny Stream (vídeos). Todas as chaves ficam só no servidor.
-BUNNY_LIBRARY_ID = env("BUNNY_LIBRARY_ID", default="")
-BUNNY_API_KEY = env("BUNNY_API_KEY", default="")  # chave da biblioteca (aba API)
-BUNNY_TOKEN_KEY = env("BUNNY_TOKEN_KEY", default="")  # Security → token authentication
-BUNNY_WEBHOOK_KEY = env("BUNNY_WEBHOOK_KEY", default="")  # chave somente leitura (aba API)
+# .strip(): um espaço colado sem querer antes da chave faria o Bunny recusá-la.
+BUNNY_LIBRARY_ID = env("BUNNY_LIBRARY_ID", default="").strip()
+BUNNY_API_KEY = env("BUNNY_API_KEY", default="").strip()  # chave da biblioteca (aba API)
+BUNNY_TOKEN_KEY = env("BUNNY_TOKEN_KEY", default="").strip()  # Security → token authentication
+BUNNY_WEBHOOK_KEY = env("BUNNY_WEBHOOK_KEY", default="").strip()  # somente leitura (aba API)
 # Quanto tempo o link de um vídeo vale. Curto: quem copiar o link não consegue reusar.
 VALIDADE_LINK_VIDEO_SEGUNDOS = env.int("VALIDADE_LINK_VIDEO_SEGUNDOS", default=15 * 60)
 
