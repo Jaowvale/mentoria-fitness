@@ -9,6 +9,9 @@ class MensagemPrivadaInline(admin.TabularInline):
     readonly_fields = ("autor", "texto", "anexo", "lida", "criada_em")
     can_delete = False
 
+    def has_add_permission(self, request, obj=None):
+        return False
+
 
 @admin.register(Conversa)
 class ConversaAdmin(admin.ModelAdmin):

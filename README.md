@@ -52,8 +52,8 @@ cd backend
 ..\.venv\Scripts\python manage.py migrate
 ..\.venv\Scripts\python manage.py createsuperuser
 
-# 5. Servidor
-..\.venv\Scripts\python manage.py runserver
+# 5. Servidor (API, painel e chat ao vivo)
+..\.venv\Scripts\python -m uvicorn config.asgi:application --port 8000 --reload
 ```
 
 - Painel da instrutora: http://127.0.0.1:8000/admin/
@@ -69,7 +69,7 @@ cd app
 ..\.venv\Scripts\python -m uvicorn servidor:app --port 8550 --reload
 ```
 
-Abra http://127.0.0.1:8550. O app procura a API em `http://127.0.0.1:8000/api`; para outro endereço, defina `MENTORIA_API_URL`. No Início, mentorias, avisos e mensagens ainda são dados de exemplo (com o selo "exemplo"); o resto é real.
+Abra http://127.0.0.1:8550. O app procura a API em `http://127.0.0.1:8000/api`; para outro endereço, defina `MENTORIA_API_URL`. No Início, mentorias e avisos ainda são dados de exemplo (com o selo "exemplo"); o resto é real.
 
 Por que não `flet run --web`: o servidor do Flet manda o cabeçalho `Cross-Origin-Embedder-Policy: require-corp`, que faz o navegador bloquear o player do Bunny (vídeo em branco). O `servidor.py` serve o mesmo app sem esse cabeçalho.
 
@@ -156,11 +156,32 @@ Configuração: preencha as variáveis `BUNNY_*` do `backend/.env` (veja os come
 
 Com essas opções, o player só abre dentro de uma página: um pedido sem o cabeçalho `Referer` recebe 403, mesmo com o link assinado. Na web o navegador manda esse cabeçalho sozinho; na versão Android/iOS, o WebView vai precisar carregar o player dentro de um HTML com `base_url`.
 
+## Chat privado (tempo real)
+
+| Método | Rota | O que faz |
+| --- | --- | --- |
+| GET | `/api/mentoria/conversa` | A conversa do aluno logado |
+| GET | `/api/mentoria/conversas` | Todas as conversas (só a instrutora) |
+| GET | `/api/mentoria/conversas/{id}/mensagens` | Histórico em páginas (`antes_de` busca as anteriores) |
+| POST | `/api/mentoria/conversas/{id}/mensagens` | Envia (até 30 por minuto) |
+| POST | `/api/mentoria/conversas/{id}/lida` | Marca as recebidas como lidas |
+| POST | `/api/mentoria/conversas/{id}/resolver` | Encerra o assunto (só a instrutora) |
+| WS | `/ws/mentoria/` | Avisa na hora: mensagem nova e mensagem lida |
+
+Como funciona:
+
+1. **Enviar é pela API, receber é pelo WebSocket.** Validação, limite e regra de acesso ficam num lugar só.
+2. O aviso sai depois que o banco confirma e passa pelo Redis (Django Channels). Com o Redis fora do ar, a mensagem é salva do mesmo jeito e aparece ao abrir a tela.
+3. O token vai no cabeçalho `Authorization`, nunca no endereço. O acesso é conferido ao conectar **e a cada aviso**: quem perde o plano ou sai da conta para de receber na hora.
+4. O app reconecta sozinho, com espera crescente, e recarrega o que perdeu.
+
+O `manage.py runserver` ainda serve para a API e o painel, mas sem o chat ao vivo.
+
 ## Cronograma do MVP
 
 1. ✅ Projeto Django, usuário personalizado, modelos, login por e-mail, Django Admin, Docker Compose
 2. ✅ Asaas (sandbox), webhooks e regra de acesso por plano
 3. ✅ Bunny Stream, biblioteca e treinos no app, com o vídeo tocando dentro dele
-4. Chat privado e salas de grupo
+4. 🔶 Chat privado ✅ (texto; foto e check-in a fazer) e salas de grupo
 5. Agenda de mentorias e lembretes por e-mail
 6. Deploy, termos de uso e LGPD, turma piloto

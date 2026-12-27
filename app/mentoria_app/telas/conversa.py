@@ -61,6 +61,12 @@ class _Conversa:
             expand=True,
         )
         self.enviar = ft.IconButton(ft.Icons.SEND, tooltip="Enviar", on_click=self.ao_enviar)
+        # Só aparece com a conversa aberta: sem plano, seria um campo que não envia nada.
+        self.escrever = ft.Row(
+            [self.campo, self.enviar],
+            vertical_alignment=ft.CrossAxisAlignment.END,
+            visible=False,
+        )
         self.view = self._montar(menu)
 
         app.ligar_ao_vivo()  # quem acabou de assinar o Premium ainda não estava ouvindo
@@ -68,7 +74,6 @@ class _Conversa:
         app.page.run_task(self.carregar)
 
     def _montar(self, menu) -> ft.View:
-        escrever = ft.Row([self.campo, self.enviar], vertical_alignment=ft.CrossAxisAlignment.END)
         return ft.View(
             navigation_bar=menu,
             appbar=ft.AppBar(title=self.titulo, actions=[self.resolver]),
@@ -79,7 +84,7 @@ class _Conversa:
                     width=tema.LARGURA_MAXIMA,
                     expand=True,
                     padding=8,
-                    content=ft.Column([self.lista, self.erro, escrever], spacing=8),
+                    content=ft.Column([self.lista, self.erro, self.escrever], spacing=8),
                 )
             ],
         )
@@ -100,6 +105,7 @@ class _Conversa:
             return
         if not self.mensagens:
             self.tem_mais = pagina["tem_mais"]
+        self.escrever.visible = True
         if self.app.instrutora:
             self.titulo.value = pagina["aluno"]
             self.resolver.visible = pagina["status"] == "aberta"

@@ -8,12 +8,14 @@ from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from django.db import transaction
 from django.db.models import Count, F, OuterRef, Q, QuerySet, Subquery
+from django.db.models.functions import Left
 
 from contas.models import Aluno
 from mentoria.models import Conversa, MensagemPrivada
 from mentoria.schemas import MensagemSaida
 
 MENSAGENS_POR_PAGINA = 30
+TAMANHO_DA_PREVIA = 100
 GRUPO_DAS_INSTRUTORAS = "instrutoras"
 
 
@@ -37,7 +39,7 @@ def conversas_com_mensagens() -> QuerySet[Conversa]:
         Conversa.objects.filter(ultima_mensagem__isnull=False)
         .select_related("aluno")
         .annotate(
-            previa=Subquery(ultima.values("texto")[:1]),
+            previa=Left(Subquery(ultima.values("texto")[:1]), TAMANHO_DA_PREVIA),
             nao_lidas=Count(
                 "mensagens", filter=Q(mensagens__lida=False, mensagens__autor=F("aluno"))
             ),
