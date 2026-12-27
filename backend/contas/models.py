@@ -101,7 +101,9 @@ class Aluno(AbstractBaseUser, PermissionsMixin):
     @property
     def nome_curto(self) -> str:
         """ "Ana Paula Souza" vira "Ana S.": é o que os colegas de turma veem."""
-        primeiro, *outros = self.nome.split() or ["Aluno"]
+        # Só palavras que começam com letra: "Ana Lima (Aninha)" vira "Ana L.".
+        palavras = [palavra for palavra in self.nome.split() if palavra[0].isalpha()]
+        primeiro, *outros = palavras or ["Aluno"]
         return f"{primeiro} {outros[-1][0]}." if outros else primeiro
 
     def clean(self) -> None:

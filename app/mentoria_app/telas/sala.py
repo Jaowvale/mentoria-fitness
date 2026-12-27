@@ -31,8 +31,11 @@ class _Sala(BatePapo):
         self.fixadas.controls = [_aviso(mensagem) for mensagem in pagina["fixadas"]]
 
     async def ao_receber_daqui(self, aviso: dict) -> None:
-        if aviso["tipo"] == "mensagem_sala" and aviso["sala_id"] == self.sala_id:
-            self.mostrar(historico.juntar(self.mensagens, [aviso["mensagem"]]))
+        if aviso["tipo"] != "mensagem_sala" or aviso["sala_id"] != self.sala_id:
+            return
+        self.mostrar(historico.juntar(self.mensagens, [aviso["mensagem"]]))
+        if aviso["mensagem"]["da_instrutora"]:
+            await self.carregar()  # pode ser um aviso fixado, que vai para o topo
 
     def balao(self, mensagem: dict) -> ft.Container:
         """As dos colegas levam o nome; as minhas não precisam."""

@@ -69,7 +69,7 @@ cd app
 ..\.venv\Scripts\python -m uvicorn servidor:app --port 8550 --reload
 ```
 
-Abra http://127.0.0.1:8550. O app procura a API em `http://127.0.0.1:8000/api`; para outro endereço, defina `MENTORIA_API_URL`. No Início, mentorias e avisos ainda são dados de exemplo (com o selo "exemplo"); o resto é real.
+Abra http://127.0.0.1:8550. O app procura a API em `http://127.0.0.1:8000/api`; para outro endereço, defina `MENTORIA_API_URL`. No Início, só a próxima mentoria ainda é dado de exemplo (com o selo "exemplo").
 
 Por que não `flet run --web`: o servidor do Flet manda o cabeçalho `Cross-Origin-Embedder-Policy: require-corp`, que faz o navegador bloquear o player do Bunny (vídeo em branco). O `servidor.py` serve o mesmo app sem esse cabeçalho.
 
@@ -166,7 +166,7 @@ Com essas opções, o player só abre dentro de uma página: um pedido sem o cab
 | POST | `/api/mentoria/conversas/{id}/mensagens` | Envia (até 30 por minuto) |
 | POST | `/api/mentoria/conversas/{id}/lida` | Marca as recebidas como lidas |
 | POST | `/api/mentoria/conversas/{id}/resolver` | Encerra o assunto (só a instrutora) |
-| WS | `/ws/mentoria/` | Avisa na hora: mensagem nova e mensagem lida |
+| WS | `/ws/mentoria/` | Avisa na hora: mensagem nova, mensagem lida e mensagem de sala |
 
 Como funciona:
 
@@ -175,6 +175,19 @@ Como funciona:
 3. O token vai no cabeçalho `Authorization`, nunca no endereço. O acesso é conferido ao conectar **e a cada aviso**: quem perde o plano ou sai da conta para de receber na hora.
 4. O app reconecta sozinho, com espera crescente, e recarrega o que perdeu.
 
+### Comunidade (salas de grupo)
+
+| Método | Rota | O que faz |
+| --- | --- | --- |
+| GET | `/api/comunidade/salas` | As salas que o plano inclui |
+| GET | `/api/comunidade/salas/{id}/mensagens` | Histórico em páginas e avisos fixados |
+| POST | `/api/comunidade/salas/{id}/mensagens` | Envia (até 30 por minuto) |
+| GET | `/api/comunidade/avisos` | Avisos fixados, para a tela Início |
+
+- Cada aparelho tem **uma ligação só**, para o chat e as salas. A cada entrega, o servidor confere se aquela pessoa pode ver aquela sala: cancelou ou mudou de plano, vale na hora.
+- Os colegas veem só o primeiro nome e a inicial ("Ana S."). E-mail e telefone nunca saem na API das salas.
+- A instrutora cria salas, fixa avisos e apaga mensagens pelo painel. O texto de uma mensagem publicada não pode ser alterado.
+
 O `manage.py runserver` ainda serve para a API e o painel, mas sem o chat ao vivo.
 
 ## Cronograma do MVP
@@ -182,6 +195,6 @@ O `manage.py runserver` ainda serve para a API e o painel, mas sem o chat ao viv
 1. ✅ Projeto Django, usuário personalizado, modelos, login por e-mail, Django Admin, Docker Compose
 2. ✅ Asaas (sandbox), webhooks e regra de acesso por plano
 3. ✅ Bunny Stream, biblioteca e treinos no app, com o vídeo tocando dentro dele
-4. 🔶 Chat privado ✅ (texto; foto e check-in a fazer) e salas de grupo
+4. 🔶 Chat privado ✅ e salas de grupo ✅ (foto no chat e check-in a fazer)
 5. Agenda de mentorias e lembretes por e-mail
 6. Deploy, termos de uso e LGPD, turma piloto
