@@ -20,7 +20,7 @@ from ninja.throttling import AnonRateThrottle
 
 from cobranca.acesso import Recurso
 from config.validacao import SEM_CARACTERE_NULO
-from contas.auth import TokenAluno
+from contas.auth import TokenAluno, exigir_acesso
 from conteudo import consultas, servicos
 from conteudo.bunny import ErroBunny, assinatura_valida
 from conteudo.models import Dificuldade, GrupoMuscular, Video
@@ -42,12 +42,6 @@ SEM_TREINOS = "Seu plano não inclui os treinos."
 TAMANHO_MAXIMO_DA_BUSCA = 100
 
 
-def _exigir(aluno, recurso: Recurso, mensagem: str) -> None:
-    """Para tudo com 403 se o plano não der acesso. Quem decide é `pode_acessar`."""
-    if not aluno.pode_acessar(recurso):
-        raise HttpError(403, mensagem)
-
-
 # Biblioteca (o {int:...} só aceita números, então não se confunde com "/filtros")
 
 
@@ -58,13 +52,13 @@ def listar_exercicios(
     grupo: GrupoMuscular | None = None,
     nivel: Dificuldade | None = None,
 ):
-    _exigir(request.user, Recurso.BIBLIOTECA, SEM_BIBLIOTECA)
+    exigir_acesso(request.user, Recurso.BIBLIOTECA, SEM_BIBLIOTECA)
     return consultas.buscar_exercicios(busca, grupo, nivel)
 
 
 @router.get("/exercicios/filtros", response=Filtros, auth=TokenAluno())
 def filtros_da_biblioteca(request):
-    _exigir(request.user, Recurso.BIBLIOTECA, SEM_BIBLIOTECA)
+    exigir_acesso(request.user, Recurso.BIBLIOTECA, SEM_BIBLIOTECA)
     return {
         "grupos": [_opcao(grupo) for grupo in consultas.grupos_com_video()],
         "niveis": [_opcao(nivel) for nivel in Dificuldade],
@@ -77,7 +71,7 @@ def _opcao(escolha) -> dict:
 
 @router.get("/exercicios/{int:exercicio_id}", response=ExercicioComVideos, auth=TokenAluno())
 def ver_exercicio(request, exercicio_id: int):
-    _exigir(request.user, Recurso.BIBLIOTECA, SEM_BIBLIOTECA)
+    exigir_acesso(request.user, Recurso.BIBLIOTECA, SEM_BIBLIOTECA)
     exercicio = consultas.exercicio_com_videos(exercicio_id)
     if exercicio is None:
         raise HttpError(404, "Exercício não encontrado.")
@@ -89,14 +83,14 @@ def ver_exercicio(request, exercicio_id: int):
 
 @router.get("/treinos", response=list[TreinoNaLista], auth=TokenAluno())
 def listar_treinos(request):
-    _exigir(request.user, Recurso.TREINOS, SEM_TREINOS)
+    exigir_acesso(request.user, Recurso.TREINOS, SEM_TREINOS)
     return consultas.treinos_do_aluno(request.user)
 
 
 @router.get("/treinos/{treino_id}", response=TreinoComItens, auth=TokenAluno())
 def ver_treino(request, treino_id: int):
     """Ficha de outra pessoa responde 404, como se não existisse."""
-    _exigir(request.user, Recurso.TREINOS, SEM_TREINOS)
+    exigir_acesso(request.user, Recurso.TREINOS, SEM_TREINOS)
     treino = consultas.treino_com_itens(request.user, treino_id)
     if treino is None:
         raise HttpError(404, "Treino não encontrado.")

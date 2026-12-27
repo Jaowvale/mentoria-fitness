@@ -21,6 +21,13 @@ pytestmark = pytest.mark.django_db
 ENDERECO = "/ws/mentoria/"
 
 
+@pytest.fixture(autouse=True)
+def manter_conexao_do_teste(monkeypatch):
+    """O Channels fecha conexões "velhas" do banco a cada uso, o que desfaria o
+    isolamento do teste (cada teste roda dentro de uma transação aberta)."""
+    monkeypatch.setattr("channels.db.close_old_connections", lambda **_: None)
+
+
 class Aparelho(ApplicationCommunicator):
     def __init__(self, token=None, na_url=""):
         cabecalhos = [(b"authorization", f"Bearer {token}".encode())] if token else []

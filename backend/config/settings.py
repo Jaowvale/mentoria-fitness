@@ -98,6 +98,15 @@ MEDIA_ROOT = BASE_DIR / "media"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+# Tempo real (chat): o Redis repassa os avisos entre os processos do servidor.
+REDIS_URL = env("REDIS_URL", default="redis://127.0.0.1:6379/0")
+CHANNEL_LAYERS = {
+    "default": {
+        "BACKEND": "channels_redis.core.RedisChannelLayer",
+        "CONFIG": {"hosts": [REDIS_URL]},
+    }
+}
+
 # E-mail: no desenvolvimento, as mensagens aparecem no terminal.
 MAILERS = {
     "default": {

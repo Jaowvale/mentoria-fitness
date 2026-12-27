@@ -58,6 +58,7 @@ class AlunoSaida(Schema):
     nome: str
     email: str
     telefone: str
+    instrutora: bool = Field(alias="is_staff")  # o app mostra telas diferentes para ela
 
 
 class TokenSaida(Schema):

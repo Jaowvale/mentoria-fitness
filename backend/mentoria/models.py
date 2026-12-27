@@ -3,7 +3,7 @@ from django.db import models
 
 
 class Conversa(models.Model):
-    """Chat privado entre um aluno e a instrutora."""
+    """Chat privado entre um aluno e a instrutora. Cada aluno tem uma só."""
 
     class Status(models.TextChoices):
         ABERTA = "aberta", "Aberta"
@@ -24,6 +24,9 @@ class Conversa(models.Model):
         verbose_name = "conversa"
         verbose_name_plural = "conversas"
         ordering = ["-ultima_mensagem"]
+        constraints = [
+            models.UniqueConstraint(fields=["aluno"], name="uma_conversa_por_aluno"),
+        ]
 
     def __str__(self):
         return f"Conversa com {self.aluno.nome} ({self.get_status_display()})"

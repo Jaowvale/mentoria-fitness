@@ -152,6 +152,7 @@ def test_eu_devolve_dados_do_aluno(client, aluno, auth):
         "nome": "Ana Souza",
         "email": "ana@exemplo.com",
         "telefone": "",
+        "instrutora": False,
     }
 
 

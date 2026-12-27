@@ -1,16 +1,27 @@
-"""
-ASGI config for config project.
+"""Porta de entrada do servidor (ASGI): separa pedidos comuns de ligações ao vivo.
 
-It exposes the ASGI callable as a module-level variable named ``application``.
+    http       -> Django (API e painel)
+    websocket  -> Channels (chat em tempo real)
 
-For more information on this file, see
-https://docs.djangoproject.com/en/6.1/howto/deployment/asgi/
+Para rodar no PC:  python -m uvicorn config.asgi:application --port 8000 --reload
+O `runserver` também liga a API e o painel, mas sem o chat ao vivo.
 """
 
 import os
 
+from channels.routing import ProtocolTypeRouter, URLRouter
 from django.core.asgi import get_asgi_application
+from django.urls import path
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
 
-application = get_asgi_application()
+django = get_asgi_application()  # precisa vir antes de importar qualquer modelo
+
+from mentoria.tempo_real import ChatAoVivo  # noqa: E402
+
+application = ProtocolTypeRouter(
+    {
+        "http": django,
+        "websocket": URLRouter([path("ws/mentoria/", ChatAoVivo.as_asgi())]),
+    }
+)
