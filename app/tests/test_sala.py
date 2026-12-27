@@ -153,3 +153,15 @@ def test_menu_cabe_no_celular():
 
     assert do_aluno == ["Início", "Biblioteca", "Treinos", "Comunidade", "Chat"]
     assert da_instrutora == ["Conversas", "Comunidade", "Biblioteca", "Treinos"]
+
+
+def test_aviso_novo_da_instrutora_sobe_para_o_topo_sem_reabrir():
+    pagina = {**PAGINA, "fixadas": []}
+    tela = abrir(lambda _: httpx.Response(200, json=pagina))
+    novo = mensagem(8, INSTRUTORA, "Carla L.", True, "Treino extra no sábado")
+    pagina.update(fixadas=[novo], mensagens=[*PAGINA["mensagens"], novo])
+
+    asyncio.run(tela.ao_receber({"tipo": "mensagem_sala", "sala_id": 3, "mensagem": novo}))
+
+    assert textos(tela.fixadas) == ["📌 Treino extra no sábado"]
+    assert [m["id"] for m in tela.mensagens] == [1, 2, 8]

@@ -232,3 +232,36 @@ def test_no_painel_ninguem_muda_o_que_o_aluno_escreveu(admin_client, aluno_basic
 
     mensagem.refresh_from_db()
     assert (mensagem.texto, mensagem.fixada) == ("Original", True)
+
+
+def test_aviso_do_painel_chega_na_hora(admin_client, geral, monkeypatch):
+    enviados = []
+    monkeypatch.setattr("conteudo.salas.avisar_ao_confirmar", lambda *dados: enviados.append(dados))
+
+    admin_client.post("/admin/conteudo/mensagem/add/", {"sala": geral.pk, "texto": "Bom dia"})
+
+    ((grupos, evento),) = enviados
+    assert grupos == ["comunidade"]
+    assert evento["aviso"]["mensagem"]["texto"] == "Bom dia"
+
+
+def test_apagar_a_conta_apaga_as_mensagens_nas_salas(aluno_basico, geral):
+    """LGPD: ninguém sai do app deixando o que escreveu para trás."""
+    Mensagem.objects.create(sala=geral, aluno=aluno_basico, texto="Meu joelho dói")
+
+    aluno_basico.delete()
+
+    assert not Mensagem.objects.exists()
+
+
+@pytest.mark.parametrize(
+    ("nome", "curto"),
+    [
+        ("Ana Paula Souza", "Ana S."),
+        ("Ana", "Ana"),
+        ("Paula Lima (Paulinha)", "Paula L."),
+        ("  ", "Aluno"),
+    ],
+)
+def test_nome_curto(nome, curto):
+    assert Aluno(nome=nome).nome_curto == curto
