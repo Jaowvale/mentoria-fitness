@@ -10,6 +10,9 @@ Eventos tratados (nomes da documentação do Asaas):
 - PAYMENT_REFUNDED                    -> pagamento estornado
 - SUBSCRIPTION_DELETED / _INACTIVATED -> assinatura cancelada
 Qualquer outro evento é registrado e ignorado.
+
+Avisos fora de ordem (ex.: OVERDUE chegando depois do RECEIVED da mesma
+cobrança) são ignorados: veja VOLTAS_PROIBIDAS.
 """
 
 import logging
@@ -25,6 +28,27 @@ logger = logging.getLogger(__name__)
 EVENTOS_DE_COBRANCA_CRIADA = {"PAYMENT_CREATED", "PAYMENT_UPDATED"}
 EVENTOS_DE_PAGAMENTO_CONFIRMADO = {"PAYMENT_CONFIRMED", "PAYMENT_RECEIVED"}
 EVENTOS_DE_ASSINATURA_ENCERRADA = {"SUBSCRIPTION_DELETED", "SUBSCRIPTION_INACTIVATED"}
+
+# Status que cada aviso de pagamento quer gravar.
+STATUS_POR_EVENTO = {
+    "PAYMENT_CREATED": Pagamento.Status.PENDENTE,
+    "PAYMENT_UPDATED": Pagamento.Status.PENDENTE,
+    "PAYMENT_CONFIRMED": Pagamento.Status.CONFIRMADO,
+    "PAYMENT_RECEIVED": Pagamento.Status.CONFIRMADO,
+    "PAYMENT_OVERDUE": Pagamento.Status.VENCIDO,
+    "PAYMENT_REFUNDED": Pagamento.Status.ESTORNADO,
+}
+
+# Mudanças proibidas: o Asaas pode reenviar avisos antigos depois dos novos.
+# Confirmado só pode virar estornado; estornado não muda mais.
+VOLTAS_PROIBIDAS = {
+    Pagamento.Status.CONFIRMADO: {Pagamento.Status.PENDENTE, Pagamento.Status.VENCIDO},
+    Pagamento.Status.ESTORNADO: {
+        Pagamento.Status.PENDENTE,
+        Pagamento.Status.VENCIDO,
+        Pagamento.Status.CONFIRMADO,
+    },
+}
 
 # Erros que indicam evento malformado (campo faltando, data ou valor inválido).
 DADOS_INVALIDOS = (KeyError, TypeError, ValueError, InvalidOperation)
@@ -59,6 +83,8 @@ def _aplicar(tipo: str, pagamento: dict | None, assinatura: dict | None) -> str:
     local = _assinatura_do_pagamento(pagamento)
     if local is None:
         return "ignorado: assinatura desconhecida"
+    if _seria_uma_volta(pagamento, tipo):
+        return "ignorado: aviso fora de ordem"
 
     if tipo in EVENTOS_DE_COBRANCA_CRIADA:
         return _registrar_cobranca(local, pagamento)
@@ -79,6 +105,19 @@ def _assinatura_do_pagamento(pagamento: dict) -> Assinatura | None:
         return None
     # select_for_update trava a linha até o fim da transação (dois avisos ao mesmo tempo).
     return Assinatura.objects.select_for_update().filter(asaas_id=asaas_id).first()
+
+
+def _seria_uma_volta(pagamento: dict, tipo: str) -> bool:
+    """True se o aviso tentaria "desfazer" um pagamento já confirmado ou estornado.
+
+    Não precisa de trava extra: a linha da assinatura já está travada
+    (select_for_update), então avisos da mesma assinatura rodam um por vez.
+    """
+    novo_status = STATUS_POR_EVENTO.get(tipo)
+    atual = (
+        Pagamento.objects.filter(asaas_id=pagamento["id"]).values_list("status", flat=True).first()
+    )
+    return novo_status in VOLTAS_PROIBIDAS.get(atual, set())
 
 
 def _salvar_pagamento(assinatura: Assinatura, pagamento: dict, status: str) -> Pagamento:

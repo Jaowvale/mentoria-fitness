@@ -14,7 +14,13 @@ from django.conf import settings
 from django.contrib.auth.base_user import BaseUserManager
 from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin
 from django.db import models
+from django.db.models.functions import Lower
 from django.utils import timezone
+
+
+def _email_normalizado(email: str) -> str:
+    """Tudo em minúsculas e sem espaços: "Ana@X.com " e "ana@x.com" são a mesma pessoa."""
+    return (email or "").strip().lower()
 
 
 class AlunoManager(BaseUserManager):
@@ -29,8 +35,7 @@ class AlunoManager(BaseUserManager):
     def _criar(self, email: str, password: str | None, **campos) -> "Aluno":
         if not email:
             raise ValueError("O e-mail é obrigatório.")
-        # Tudo em minúsculas: "Ana@X.com" e "ana@x.com" são a mesma pessoa.
-        aluno = self.model(email=self.normalize_email(email).lower(), **campos)
+        aluno = self.model(email=_email_normalizado(self.normalize_email(email)), **campos)
         # set_password nunca guarda a senha: guarda um hash (impressão digital
         # irreversível). Nem a instrutora nem quem invadir o banco vê a senha.
         aluno.set_password(password)
@@ -79,10 +84,33 @@ class Aluno(AbstractBaseUser, PermissionsMixin):
     class Meta:
         verbose_name = "aluno"  # nome que aparece no painel
         verbose_name_plural = "alunos"
+        constraints = [
+            # Última barreira no próprio banco: "Ana@X.com" e "ana@x.com" não
+            # podem existir juntos, venha o cadastro de onde vier.
+            models.UniqueConstraint(
+                Lower("email"),
+                name="email_unico_sem_diferenciar_maiusculas",
+                violation_error_message="Já existe um aluno com este e-mail.",
+            ),
+        ]
 
     def __str__(self) -> str:
         """Como o aluno aparece em listas do painel."""
         return f"{self.nome} <{self.email}>"
+
+    def clean(self) -> None:
+        """Roda nos formulários (painel) ANTES de checar se o e-mail já existe.
+
+        Por isso o e-mail é convertido aqui: assim a checagem de repetido já
+        compara a versão em minúsculas e mostra o erro no formulário.
+        """
+        super().clean()
+        self.email = _email_normalizado(self.email)
+
+    def save(self, *args, **kwargs) -> None:
+        """Garante minúsculas também em quem salva sem passar por formulário."""
+        self.email = _email_normalizado(self.email)
+        super().save(*args, **kwargs)
 
     def set_password(self, raw_password: str | None) -> None:
         """Trocar a senha desconecta o app em todos os aparelhos.

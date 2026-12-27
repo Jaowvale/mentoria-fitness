@@ -69,6 +69,16 @@ class Assinatura(models.Model):
     class Meta:
         verbose_name = "assinatura"
         verbose_name_plural = "assinaturas"
+        constraints = [
+            # No máximo uma assinatura "em andamento" por aluno. Canceladas não
+            # contam: quem cancelou pode assinar de novo.
+            models.UniqueConstraint(
+                fields=["aluno"],
+                condition=models.Q(status__in=["pendente", "ativa", "vencida"]),
+                name="uma_assinatura_em_andamento_por_aluno",
+                violation_error_message="Este aluno já tem uma assinatura em andamento.",
+            ),
+        ]
 
     def __str__(self):
         return f"{self.aluno} - {self.plano.nome} ({self.get_status_display()})"

@@ -7,6 +7,8 @@ partes, como o "apagar conta" em contas/api.py.
 import logging
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.utils import timezone
 
 from cobranca.asaas import ClienteAsaas, ErroAsaas
@@ -44,10 +46,21 @@ def assinar(aluno, plano: Plano, cpf: str) -> Assinatura:
 
     Só vira ATIVA quando o webhook de pagamento confirmado chegar.
     Pode levantar JaTemAssinatura ou ErroAsaas.
-    """
-    if assinatura_em_andamento(aluno):
-        raise JaTemAssinatura
 
+    Tudo roda com a linha do aluno travada (select_for_update): se ele tocar
+    duas vezes em "Assinar", o segundo pedido espera o primeiro terminar e aí
+    já encontra a assinatura criada. Sem isso, o Asaas cobraria em dobro.
+    """
+    with transaction.atomic():
+        get_user_model().objects.select_for_update().filter(pk=aluno.pk).first()
+        # Relê do banco: outro pedido pode ter acabado de gravar o cliente do Asaas.
+        aluno.refresh_from_db(fields=["asaas_cliente_id"])
+        if assinatura_em_andamento(aluno):
+            raise JaTemAssinatura
+        return _criar_no_asaas_e_aqui(aluno, plano, cpf)
+
+
+def _criar_no_asaas_e_aqui(aluno, plano: Plano, cpf: str) -> Assinatura:
     asaas = cliente_asaas()
     if not aluno.asaas_cliente_id:
         aluno.asaas_cliente_id = asaas.criar_cliente(
@@ -66,12 +79,26 @@ def assinar(aluno, plano: Plano, cpf: str) -> Assinatura:
         descricao=f"Plano {plano.nome} - Mentoria Fitness",
         referencia=f"aluno-{aluno.pk}",
     )
-    return Assinatura.objects.create(
-        aluno=aluno,
-        plano=plano,
-        asaas_id=asaas_id,
-        link_pagamento=_buscar_link(asaas, asaas_id),
-    )
+    try:
+        return Assinatura.objects.create(
+            aluno=aluno,
+            plano=plano,
+            asaas_id=asaas_id,
+            link_pagamento=_buscar_link(asaas, asaas_id),
+        )
+    except Exception:
+        # O Asaas criou, mas o nosso banco falhou: desfaz lá para não cobrar
+        # alguém que o app não conhece. Depois deixa o erro seguir.
+        logger.error("Assinatura %s não foi salva aqui; removendo no Asaas.", asaas_id)
+        _remover_sem_travar(asaas, asaas_id)
+        raise
+
+
+def _remover_sem_travar(asaas: ClienteAsaas, asaas_id: str) -> None:
+    try:
+        asaas.remover_assinatura(asaas_id)
+    except ErroAsaas:
+        logger.error("Não deu para remover a assinatura %s no Asaas; remova à mão.", asaas_id)
 
 
 def _buscar_link(asaas: ClienteAsaas, asaas_id: str) -> str:
