@@ -12,6 +12,7 @@ MENSAGEM = {
     "texto": "Oi",
     "da_instrutora": True,
     "lida": False,
+    "tem_foto": False,
     "criada_em": "2026-12-27T08:05:00-03:00",
 }
 PAGINA = {"aluno": "Ana", "status": "aberta", "mensagens": [MENSAGEM], "tem_mais": False}

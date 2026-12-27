@@ -21,6 +21,7 @@ class PaginaFalsa:
     def __init__(self):
         self.route = "/inicio"
         self.views = []
+        self.web = False
 
     def update(self):
         pass
