@@ -8,6 +8,7 @@ mensagem em português que pode ir direto para a tela.
 import httpx
 
 TEMPO_LIMITE_SEGUNDOS = 15
+TEMPO_LIMITE_DA_FOTO = 60  # internet de celular pode demorar para mandar
 
 SEM_CONEXAO = "Sem conexão com o servidor. Verifique a internet e tente de novo."
 MUITAS_TENTATIVAS = "Muitas tentativas seguidas. Espere um minuto e tente de novo."
@@ -23,6 +24,7 @@ NOMES_DOS_CAMPOS = {
     "cpf": "CPF",
     "plano_id": "plano",
     "texto": "mensagem",
+    "foto": "foto",
 }
 
 
@@ -136,6 +138,19 @@ class ClienteApi:
         caminho = f"/mentoria/conversas/{conversa_id}/mensagens"
         return self._pedir("POST", caminho, json={"texto": texto})
 
+    def enviar_foto(self, conversa_id: int, legenda: str, foto: bytes) -> dict:
+        resposta = self._requisitar(
+            "POST",
+            f"/mentoria/conversas/{conversa_id}/fotos",
+            tempo_limite=TEMPO_LIMITE_DA_FOTO,
+            data={"texto": legenda},
+            files={"foto": ("foto", foto)},
+        )
+        return resposta.json()
+
+    def foto(self, mensagem_id: int) -> bytes:
+        return self._requisitar("GET", f"/mentoria/mensagens/{mensagem_id}/foto").content
+
     def marcar_como_lida(self, conversa_id: int) -> None:
         self._pedir("POST", f"/mentoria/conversas/{conversa_id}/lida")
 
@@ -161,24 +176,26 @@ class ClienteApi:
 
     # Por dentro
 
-    def _pedir(
-        self, metodo: str, caminho: str, json: dict | None = None, params: dict | None = None
-    ):
+    def _pedir(self, metodo: str, caminho: str, **opcoes):
+        """Pede e devolve o JSON da resposta (None se vier vazia)."""
+        resposta = self._requisitar(metodo, caminho, **opcoes)
+        return resposta.json() if resposta.content else None
+
+    def _requisitar(
+        self, metodo: str, caminho: str, tempo_limite: int = TEMPO_LIMITE_SEGUNDOS, **opcoes
+    ) -> httpx.Response:
+        """`opcoes` vai direto para o httpx: json, params, data, files."""
         cabecalhos = {"Authorization": f"Bearer {self.token}"} if self.token else {}
         try:
-            with httpx.Client(transport=self._transport, timeout=TEMPO_LIMITE_SEGUNDOS) as http:
+            with httpx.Client(transport=self._transport, timeout=tempo_limite) as http:
                 resposta = http.request(
-                    metodo,
-                    self.base_url + caminho,
-                    json=json,
-                    params=params,
-                    headers=cabecalhos,
+                    metodo, self.base_url + caminho, headers=cabecalhos, **opcoes
                 )
         except httpx.HTTPError as erro:  # sem internet, servidor desligado, demora demais
             raise ErroApi(SEM_CONEXAO) from erro
 
         if resposta.is_success:
-            return resposta.json() if resposta.content else None
+            return resposta
         raise ErroApi(_mensagem_de_erro(resposta), status=resposta.status_code)
 
 

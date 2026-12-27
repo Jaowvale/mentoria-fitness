@@ -22,6 +22,7 @@ class BatePapo:
         self.app = app
         self.mensagens: list[dict] = []
         self.tem_mais = False
+        self.baloes: dict[int, tuple] = {}  # id -> (mensagem, balão já desenhado)
 
         self.titulo = ft.Text(titulo)
         # reverse: a lista cresce de baixo para cima, como em todo app de conversa.
@@ -44,6 +45,7 @@ class BatePapo:
             vertical_alignment=ft.CrossAxisAlignment.END,
             visible=False,
         )
+        self.acima_do_campo = ft.Column(spacing=0)  # ex.: a foto que vai junto
         self.view = self._montar(menu, acoes, topo)
 
         app.ligar_ao_vivo()  # quem acabou de assinar ainda não estava ouvindo
@@ -61,7 +63,10 @@ class BatePapo:
                     width=tema.LARGURA_MAXIMA,
                     expand=True,
                     padding=8,
-                    content=ft.Column([*topo, self.lista, self.erro, self.escrever], spacing=8),
+                    content=ft.Column(
+                        [*topo, self.lista, self.erro, self.acima_do_campo, self.escrever],
+                        spacing=8,
+                    ),
                 )
             ],
         )
@@ -88,6 +93,12 @@ class BatePapo:
 
     async def depois_de_ver(self) -> None:
         """Roda depois de mostrar mensagens recebidas."""
+
+    def tem_o_que_enviar(self, texto: str) -> bool:
+        return bool(texto)
+
+    def depois_de_enviar(self) -> None:
+        """Limpa o que a tela concreta acrescentou ao envio."""
 
     # Dados
 
@@ -119,7 +130,7 @@ class BatePapo:
 
     async def ao_enviar(self, _=None) -> None:
         texto = (self.campo.value or "").strip()
-        if not texto or not self.escrever.visible or self.enviar.disabled:
+        if self.enviar.disabled or not self.escrever.visible or not self.tem_o_que_enviar(texto):
             return
         self.enviar.disabled = True
         self.app.page.update()
@@ -129,6 +140,7 @@ class BatePapo:
             c.mostrar_erro(self.erro, str(falha))  # o texto fica no campo para tentar de novo
         else:
             self.campo.value = ""
+            self.depois_de_enviar()
             c.mostrar_erro(self.erro, "")
             self.mostrar(historico.juntar(self.mensagens, [nova]))
         self.enviar.disabled = False
@@ -157,11 +169,20 @@ class BatePapo:
             de_cima_para_baixo.append(_no_meio(botao))
         for dia, do_dia in groupby(mensagens, key=lambda m: formatacao.dia(m["criada_em"])):
             de_cima_para_baixo.append(_no_meio(c.selo(dia)))
-            de_cima_para_baixo.extend(self.balao(m) for m in do_dia)
+            de_cima_para_baixo.extend(self._balao_pronto(m) for m in do_dia)
         if not mensagens:
             de_cima_para_baixo = [c.vazio(ft.Icons.FORUM, self.sem_mensagens)]
         self.lista.controls = de_cima_para_baixo[::-1]  # reverse=True começa por baixo
         self.app.page.update()
+
+    def _balao_pronto(self, mensagem: dict) -> ft.Container:
+        """Reaproveita o balão se nada mudou. Sem isto, cada mensagem nova faria o
+        Flet reenviar para a tela a conversa inteira, com todas as fotos."""
+        anterior, pronto = self.baloes.get(mensagem["id"], (None, None))
+        if anterior != mensagem:
+            pronto = self.balao(mensagem)
+            self.baloes[mensagem["id"]] = (mensagem, pronto)
+        return pronto
 
 
 def _no_meio(controle) -> ft.Row:
@@ -181,7 +202,7 @@ def balao(mensagem: dict, minha: bool, topo=(), rodape=()) -> ft.Container:
             content=ft.Column(
                 [
                     *topo,
-                    ft.Text(mensagem["texto"], selectable=True),
+                    *([ft.Text(mensagem["texto"], selectable=True)] if mensagem["texto"] else []),
                     ft.Row([hora, *rodape], spacing=4, tight=True),
                 ],
                 spacing=2,

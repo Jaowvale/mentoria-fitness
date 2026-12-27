@@ -1,6 +1,7 @@
 """Foto no chat: escolher, conferir antes de enviar e ver."""
 
 import asyncio
+import os
 from types import SimpleNamespace
 
 import httpx
@@ -200,7 +201,7 @@ def test_cada_foto_e_baixada_uma_vez_so():
     pedidos, tarefas = [], []
     tela = abrir(backend(pedidos, mensagens=[com_foto]))
     tela.app.page.run_task = lambda funcao, *dados: tarefas.append((funcao, dados))
-    tela.baloes = {}  # recomeça, agora anotando o que a tela pede
+    tela.baloes, tela.fotos = {}, {}  # recomeça, agora anotando o que a tela pede
 
     tela.mostrar([com_foto])
     primeiro = tela.lista.controls[0]
@@ -217,3 +218,15 @@ def test_sala_de_grupo_nao_tem_botao_de_foto():
     tela = sala._Sala(app_do_aluno(turma), 3)
 
     assert tela.escrever.controls == [tela.campo, tela.enviar]
+
+
+def test_foto_esquecida_por_quem_fechou_a_aba_e_apagada(tmp_path, monkeypatch):
+    monkeypatch.setattr(seletor_de_foto, "PASTA_DE_ENVIOS", tmp_path)
+    antiga, recente = tmp_path / "a.foto", tmp_path / "b.foto"
+    for caminho in (antiga, recente):
+        caminho.write_bytes(BYTES)
+    os.utime(antiga, (0, 0))
+
+    seletor_de_foto._apagar_esquecidas()
+
+    assert list(tmp_path.iterdir()) == [recente]
