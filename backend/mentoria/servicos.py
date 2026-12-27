@@ -4,12 +4,11 @@ Cada ação grava no banco primeiro e só depois avisa os aparelhos conectados.
 Se o aviso falhar, a mensagem já está salva e aparece ao abrir a tela.
 """
 
-from asgiref.sync import async_to_sync
-from channels.layers import get_channel_layer
 from django.db import transaction
 from django.db.models import Count, F, OuterRef, Q, QuerySet, Subquery
 from django.db.models.functions import Left
 
+from config.avisos import avisar_ao_confirmar
 from contas.models import Aluno
 from mentoria.models import Conversa, MensagemPrivada
 from mentoria.schemas import MensagemSaida
@@ -99,20 +98,9 @@ def resolver(conversa: Conversa) -> None:
     conversa.save(update_fields=["status"])
 
 
-# Tempo real
-
-
 def _avisar(conversa: Conversa, aviso: dict) -> None:
-    """Avisa o aluno e as instrutoras, depois que o banco confirmar.
-
-    `robust=True`: se o Redis estiver fora do ar, o Django registra o erro e
-    segue. A mensagem já foi salva, então quem enviou não pode ver uma falha.
-    """
-    evento = {"type": "avisar", "aviso": {**aviso, "conversa_id": conversa.pk}}
-
-    def entregar():
-        canais = get_channel_layer()
-        for grupo in (grupo_do_aluno(conversa.aluno_id), GRUPO_DAS_INSTRUTORAS):
-            async_to_sync(canais.group_send)(grupo, evento)
-
-    transaction.on_commit(entregar, robust=True)
+    """Avisa o aluno e as instrutoras. Quem não puder mais ler é barrado na entrega."""
+    avisar_ao_confirmar(
+        [grupo_do_aluno(conversa.aluno_id), GRUPO_DAS_INSTRUTORAS],
+        {"type": "avisar", "aviso": {**aviso, "conversa_id": conversa.pk}},
+    )

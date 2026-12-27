@@ -13,16 +13,16 @@ Enviar é por aqui; receber na hora é pelo WebSocket (veja tempo_real.py).
 from ninja import Router
 from ninja.errors import HttpError
 from ninja.responses import Status
-from ninja.throttling import AuthRateThrottle
 
 from cobranca.acesso import Recurso
+from config.validacao import MensagemEntrada
 from contas.auth import TokenAluno, exigir_acesso
+from contas.limites import LimitePorPessoa
 from contas.models import Aluno
 from mentoria import servicos
 from mentoria.models import Conversa
 from mentoria.schemas import (
     ConversaNaLista,
-    MensagemEntrada,
     MensagemSaida,
     MinhaConversa,
     PaginaDeMensagens,
@@ -32,15 +32,6 @@ router = Router(tags=["Mentoria"], auth=TokenAluno())
 
 SEM_CHAT = "Seu plano não inclui o chat com a instrutora."
 SO_INSTRUTORA = "Só a instrutora pode fazer isso."
-
-
-class LimiteDeMensagens(AuthRateThrottle):
-    """Contagem separada da geral e por pessoa, para ninguém inundar o chat."""
-
-    scope = "mensagens_privadas"
-
-    def get_cache_key(self, request) -> str:
-        return self.cache_format % {"scope": self.scope, "ident": request.auth.pk}
 
 
 def _exigir_instrutora(pessoa: Aluno) -> None:
@@ -82,7 +73,7 @@ def ver_mensagens(request, conversa_id: int, antes_de: int | None = None):
 @router.post(
     "/conversas/{conversa_id}/mensagens",
     response={201: MensagemSaida},
-    throttle=[LimiteDeMensagens("30/m")],
+    throttle=[LimitePorPessoa("30/m", "mensagens_privadas")],
 )
 def enviar(request, conversa_id: int, dados: MensagemEntrada):
     conversa = _abrir(request.auth, conversa_id)

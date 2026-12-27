@@ -98,6 +98,12 @@ class Aluno(AbstractBaseUser, PermissionsMixin):
         """Como o aluno aparece em listas do painel."""
         return f"{self.nome} <{self.email}>"
 
+    @property
+    def nome_curto(self) -> str:
+        """ "Ana Paula Souza" vira "Ana S.": é o que os colegas de turma veem."""
+        primeiro, *outros = self.nome.split() or ["Aluno"]
+        return f"{primeiro} {outros[-1][0]}." if outros else primeiro
+
     def clean(self) -> None:
         """Roda nos formulários (painel) ANTES de checar se o e-mail já existe.
 

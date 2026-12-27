@@ -1,7 +1,7 @@
 """Porta de entrada do servidor (ASGI): separa pedidos comuns de ligações ao vivo.
 
     http       -> Django (API e painel)
-    websocket  -> Channels (chat em tempo real)
+    websocket  -> Channels (chat e salas em tempo real)
 
 Para rodar no PC:  python -m uvicorn config.asgi:application --port 8000 --reload
 O `runserver` também liga a API e o painel, mas sem o chat ao vivo.

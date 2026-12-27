@@ -3,7 +3,7 @@ from pathlib import Path
 from django import forms
 from django.contrib import admin, messages
 
-from conteudo import servicos
+from conteudo import salas, servicos
 from conteudo.bunny import ErroBunny
 from conteudo.models import (
     Exercicio,
@@ -28,6 +28,22 @@ class MensagemAdmin(admin.ModelAdmin):
     list_filter = ("sala", "fixada")
     list_editable = ("fixada",)
     search_fields = ("texto", "aluno__nome")
+    fields = ("sala", "texto", "fixada")
+
+    def get_readonly_fields(self, request, obj=None):
+        """Mensagem publicada não muda: dá para fixar ou apagar, não reescrever."""
+        return ("sala", "aluno", "texto", "criada_em") if obj else ()
+
+    def get_fields(self, request, obj=None):
+        return ("sala", "aluno", "texto", "criada_em", "fixada") if obj else self.fields
+
+    def save_model(self, request, obj, form, change):
+        """Mensagem nova sai sempre em nome de quem está no painel, e chega na hora."""
+        if not change:
+            obj.aluno = request.user
+        super().save_model(request, obj, form, change)
+        if not change:
+            salas.avisar_a_turma(obj)
 
 
 class VideoInline(admin.TabularInline):

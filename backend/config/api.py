@@ -16,6 +16,7 @@ from ninja.throttling import AnonRateThrottle, AuthRateThrottle
 from cobranca.api import router as cobranca_router
 from contas.api import router as contas_router
 from conteudo.api import router as conteudo_router
+from conteudo.api_salas import router as comunidade_router
 from mentoria.api import router as mentoria_router
 
 # Limite geral de requisições; login e cadastro têm um limite mais baixo.
@@ -44,4 +45,5 @@ def sem_login(request, erro):
 api.add_router("/contas", contas_router)
 api.add_router("/cobranca", cobranca_router)
 api.add_router("/conteudo", conteudo_router)
+api.add_router("/comunidade", comunidade_router)
 api.add_router("/mentoria", mentoria_router)

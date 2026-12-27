@@ -3,23 +3,7 @@
 from datetime import datetime
 
 from django.utils import timezone
-from ninja import Field, Schema
-from pydantic import field_validator
-
-from config.validacao import SEM_CARACTERE_NULO
-
-TAMANHO_MAXIMO_DO_TEXTO = 2000
-
-
-class MensagemEntrada(Schema):
-    texto: str = Field(max_length=TAMANHO_MAXIMO_DO_TEXTO, pattern=SEM_CARACTERE_NULO)
-
-    @field_validator("texto")
-    @classmethod
-    def sem_espacos_sobrando(cls, valor: str) -> str:
-        if not valor.strip():
-            raise ValueError("Escreva uma mensagem.")
-        return valor.strip()
+from ninja import Schema
 
 
 class MensagemSaida(Schema):
