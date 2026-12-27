@@ -49,6 +49,10 @@ def test_cadeia_diz_para_onde_voltar(rota, esperado):
         ("/comunidade/3", False, ["/comunidade", "/comunidade/3"]),
         ("/comunidade/3", True, ["/comunidade", "/comunidade/3"]),
         ("/planos", False, ["/inicio", "/planos"]),  # fora do menu: "voltar" cai no Início
+        ("/mentoria/checkin", False, ["/mentoria", "/mentoria/checkin"]),
+        ("/conversas/4/checkins", True, ["/conversas", "/conversas/4", "/conversas/4/checkins"]),
+        ("/mentoria/checkin", True, ["/conversas"]),
+        ("/conversas/4/checkins", False, ["/inicio"]),
         # Tela do outro perfil ou inexistente: cai na tela inicial de quem entrou.
         ("/conversas/4", False, ["/inicio"]),
         ("/inicio", True, ["/conversas"]),
