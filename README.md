@@ -100,7 +100,12 @@ Como funciona:
 1. Crie uma conta em https://sandbox.asaas.com (dinheiro de mentira).
 2. Em Integrações → Chaves de API, gere uma chave e coloque em `ASAAS_API_KEY` no `backend/.env`.
 3. Invente um token longo e aleatório para `ASAAS_WEBHOOK_TOKEN` no `backend/.env`.
-4. Para receber webhooks no seu PC, o Asaas precisa de um endereço público (ex.: um túnel como o Cloudflare Tunnel). Cadastre `https://<endereço>/api/cobranca/webhook/asaas` em Integrações → Webhooks, com o mesmo token.
+4. Para receber webhooks no seu PC, o Asaas precisa de um endereço público (um túnel). Testado com o localtunnel:
+   ```powershell
+   npx --yes localtunnel@2.0.2 --port 8000 --local-host 127.0.0.1
+   ```
+   Acrescente `.loca.lt` em `DJANGO_ALLOWED_HOSTS` no `backend/.env`: o localtunnel às vezes repassa o endereço público no cabeçalho `Host`, e o Django recusa (erro 400) endereços que não conhece. Cadastre `https://<endereço>/api/cobranca/webhook/asaas` em Integrações → Webhooks, com o mesmo token. O endereço muda toda vez que o túnel liga.
+5. Para simular um pagamento no sandbox: abra a cobrança no painel e use **Ações de Sandbox → Confirmar pagamento**.
 
 ## Cronograma do MVP
 
