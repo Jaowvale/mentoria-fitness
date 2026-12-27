@@ -123,3 +123,67 @@ def asaas_falso(monkeypatch):
 def webhook_configurado(settings):
     settings.ASAAS_WEBHOOK_TOKEN = TOKEN_WEBHOOK_TESTE
     return {"HTTP_ASAAS_ACCESS_TOKEN": TOKEN_WEBHOOK_TESTE}
+
+
+class BunnyFalso:
+    """Imita a API do Bunny Stream nos testes: nada sai do computador.
+
+    `status_do_video` é o que o GET devolve (4 = pronto, na numeração da API).
+    `recebido` guarda os bytes que chegaram no upload, para o teste conferir.
+    """
+
+    def __init__(self):
+        self.chamadas = []
+        self.falhar = False
+        self.status_do_video = 4
+        self.duracao = 95
+        self.recebido = b""
+
+    def responder(self, requisicao: httpx.Request) -> httpx.Response:
+        caminho = requisicao.url.path
+        self.chamadas.append(
+            {
+                "metodo": requisicao.method,
+                "caminho": caminho,
+                "chave": requisicao.headers.get("AccessKey"),
+            }
+        )
+        if self.falhar:
+            return httpx.Response(500, json={"message": "Erro interno"})
+        if requisicao.method == "POST" and caminho == "/library/123/videos":
+            titulo = json.loads(requisicao.content)["title"]
+            return httpx.Response(200, json={"guid": "vid-novo", "title": titulo})
+        if requisicao.method == "PUT" and caminho.startswith("/library/123/videos/"):
+            self.recebido = requisicao.read()
+            return httpx.Response(200, json={"success": True})
+        if requisicao.method == "GET" and caminho.startswith("/library/123/videos/"):
+            guid = caminho.split("/")[-1]
+            return httpx.Response(
+                200, json={"guid": guid, "status": self.status_do_video, "length": self.duracao}
+            )
+        return httpx.Response(404, json={"message": "Não encontrado"})
+
+    def cliente(self):
+        from conteudo.bunny import ClienteBunny
+
+        return ClienteBunny(
+            api_key="chave-bunny-teste",
+            library_id="123",
+            transport=httpx.MockTransport(self.responder),
+        )
+
+    def chamadas_de(self, metodo, prefixo):
+        return [
+            c for c in self.chamadas if c["metodo"] == metodo and c["caminho"].startswith(prefixo)
+        ]
+
+
+@pytest.fixture
+def bunny_falso(monkeypatch, settings):
+    """Troca o cliente real do Bunny pelo falso e preenche as chaves de teste."""
+    falso = BunnyFalso()
+    monkeypatch.setattr("conteudo.servicos.cliente_bunny", falso.cliente)
+    settings.BUNNY_LIBRARY_ID = "123"
+    settings.BUNNY_TOKEN_KEY = "chave-de-token-teste"
+    settings.BUNNY_WEBHOOK_KEY = "chave-somente-leitura-teste"
+    return falso
