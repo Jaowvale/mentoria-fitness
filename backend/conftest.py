@@ -80,6 +80,31 @@ def aluno_basico(aluno, plano_basico, criar_assinatura):
     return aluno
 
 
+@pytest.fixture
+def aluno_premium(aluno, plano_premium, criar_assinatura):
+    """O mesmo `aluno`, agora com o plano Premium ativo (o que inclui o chat)."""
+    criar_assinatura(plano_premium, status=Assinatura.Status.ATIVA)
+    return aluno
+
+
+@pytest.fixture
+def instrutora(db):
+    return Aluno.objects.create_user(
+        email="instrutora@exemplo.com", password=SENHA_PADRAO, nome="Carla Lima", is_staff=True
+    )
+
+
+@pytest.fixture
+def auth_instrutora(instrutora):
+    return {"HTTP_AUTHORIZATION": f"Bearer {Token.objects.emitir(instrutora)}"}
+
+
+@pytest.fixture(autouse=True)
+def canais_na_memoria(settings):
+    """Avisos em tempo real sem precisar do Redis ligado."""
+    settings.CHANNEL_LAYERS = {"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}
+
+
 class AsaasFalso:
     """Imita a API do Asaas nos testes: nada sai do computador.
 
