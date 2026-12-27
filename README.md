@@ -152,7 +152,7 @@ Todas pedem login e plano (`pode_acessar`), com 401 e 403. Ficha de outra pessoa
 | 404 | Vídeo não existe |
 | 409 | Vídeo ainda processando |
 
-Configuração: preencha as variáveis `BUNNY_*` do `backend/.env` (veja os comentários no `backend/.env.example`) e ligue **Embed view token authentication** em Security na biblioteca.
+Configuração: preencha as variáveis `BUNNY_*` do `backend/.env` (veja os comentários no `backend/.env.example`) e, em Security na biblioteca, ligue **Embed view token authentication** e **CDN token authentication** (sem a segunda, o arquivo do vídeo abre sem token) e desligue **Enable direct play** (entrega o vídeo a quem souber o ID).
 
 ## Cronograma do MVP
 
