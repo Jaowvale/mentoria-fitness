@@ -19,6 +19,7 @@ from ninja.responses import Status
 from ninja.throttling import AnonRateThrottle
 
 from cobranca.acesso import Recurso
+from config.validacao import SEM_CARACTERE_NULO
 from contas.auth import TokenAluno
 from conteudo import consultas, servicos
 from conteudo.bunny import ErroBunny, assinatura_valida
@@ -53,7 +54,7 @@ def _exigir(aluno, recurso: Recurso, mensagem: str) -> None:
 @router.get("/exercicios", response=list[ExercicioNaLista], auth=TokenAluno())
 def listar_exercicios(
     request,
-    busca: str = Query("", max_length=TAMANHO_MAXIMO_DA_BUSCA),
+    busca: str = Query("", max_length=TAMANHO_MAXIMO_DA_BUSCA, pattern=SEM_CARACTERE_NULO),
     grupo: GrupoMuscular | None = None,
     nivel: Dificuldade | None = None,
 ):

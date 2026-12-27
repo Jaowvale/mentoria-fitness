@@ -51,7 +51,7 @@ def _video(app, video: dict) -> ft.Column:
 
     async def tocar(_=None):
         quadro.content = ft.ProgressRing(color=ft.Colors.WHITE)
-        quadro.update()
+        app.page.update()
         try:
             link = await asyncio.to_thread(app.cliente.link_do_video, video["id"])
         except ErroApi as falha:
@@ -62,7 +62,9 @@ def _video(app, video: dict) -> ft.Column:
             )
         else:
             quadro.content = fwv.WebView(url=link["url"], expand=True)
-        quadro.update()
+        # A página, e não o quadro: se o aluno já voltou, o quadro saiu da tela e
+        # `quadro.update()` daria um erro que derruba o app.
+        app.page.update()
 
     quadro.content = _botao_tocar(tocar)
     partes = [

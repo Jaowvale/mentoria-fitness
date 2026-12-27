@@ -16,6 +16,8 @@ from django.core.validators import validate_email
 from ninja import Field, Schema
 from pydantic import field_validator
 
+from config.validacao import SEM_CARACTERE_NULO
+
 
 def _email_valido(valor: str) -> str:
     """Tira espaços, põe em minúsculas e confere o formato com o validador do Django.
@@ -31,10 +33,10 @@ def _email_valido(valor: str) -> str:
 
 
 class CadastroEntrada(Schema):
-    nome: str = Field(min_length=2, max_length=150)
+    nome: str = Field(min_length=2, max_length=150, pattern=SEM_CARACTERE_NULO)
     email: str = Field(max_length=254)
     senha: str = Field(max_length=128)
-    telefone: str = Field(default="", max_length=20)
+    telefone: str = Field(default="", max_length=20, pattern=SEM_CARACTERE_NULO)
     aceita_termos: bool
 
     _validar_email = field_validator("email")(_email_valido)

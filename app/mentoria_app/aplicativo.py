@@ -17,7 +17,7 @@ import asyncio
 import flet as ft
 
 from mentoria_app import rotas
-from mentoria_app.api import ClienteApi
+from mentoria_app.api import ClienteApi, ErroApi
 from mentoria_app.config import API_URL
 from mentoria_app.telas import (
     biblioteca,
@@ -97,8 +97,8 @@ class Aplicativo:
     async def sair(self) -> None:
         try:
             await asyncio.to_thread(self.cliente.sair)
-        finally:
-            # Mesmo se o servidor falhar, o app esquece o token.
-            self.cliente = ClienteApi(API_URL)
-            self.aluno = None
-            await self.ir("/")
+        except ErroApi:
+            pass  # sem internet ou sessão já vencida: o aluno sai do app do mesmo jeito
+        self.cliente = ClienteApi(API_URL)
+        self.aluno = None
+        await self.ir("/")

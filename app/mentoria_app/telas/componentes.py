@@ -5,6 +5,7 @@ import flet as ft
 from mentoria_app import tema
 from mentoria_app.api import ErroApi
 
+SEM_LOGIN = 401
 SEM_PERMISSAO = 403
 
 # Menu de baixo: ao alcance do polegar, como nos apps de celular.
@@ -93,7 +94,7 @@ def vazio(icone, mensagem: str) -> ft.Container:
 
 
 def aviso_de_falha(app, falha: ErroApi) -> ft.Column:
-    """Mensagem de erro. Se o problema for o plano, oferece a tela de planos."""
+    """Mensagem de erro com a saída certa: ver os planos ou entrar de novo."""
     controles = [ft.Text(str(falha), color=tema.COR_ERRO)]
     if falha.status == SEM_PERMISSAO:
 
@@ -101,6 +102,12 @@ def aviso_de_falha(app, falha: ErroApi) -> ft.Column:
             await app.ir("/planos")
 
         controles.append(ft.FilledButton("Ver planos", on_click=ver_planos))
+    elif falha.status == SEM_LOGIN:
+
+        async def entrar_de_novo(_=None):
+            await app.sair()
+
+        controles.append(ft.FilledButton("Entrar de novo", on_click=entrar_de_novo))
     return ft.Column(controles)
 
 

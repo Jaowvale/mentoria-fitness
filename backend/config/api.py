@@ -10,6 +10,7 @@ A documentação interativa fica em /api/docs (gerada sozinha a partir dos schem
 """
 
 from ninja import NinjaAPI
+from ninja.errors import AuthenticationError
 from ninja.throttling import AnonRateThrottle, AuthRateThrottle
 
 from cobranca.api import router as cobranca_router
@@ -20,6 +21,8 @@ from conteudo.api import router as conteudo_router
 LIMITE_GERAL_ANONIMO = "60/m"
 LIMITE_GERAL_LOGADO = "120/m"
 
+SESSAO_EXPIRADA = "Sua sessão expirou. Entre de novo."
+
 api = NinjaAPI(
     title="Mentoria Fitness",
     version="0.1.0",
@@ -29,6 +32,13 @@ api = NinjaAPI(
         AuthRateThrottle(LIMITE_GERAL_LOGADO),
     ],
 )
+
+
+@api.exception_handler(AuthenticationError)
+def sem_login(request, erro):
+    """Token ausente, vencido ou inventado. O padrão do Ninja é "Unauthorized", em inglês."""
+    return api.create_response(request, {"detail": SESSAO_EXPIRADA}, status=401)
+
 
 api.add_router("/contas", contas_router)
 api.add_router("/cobranca", cobranca_router)
