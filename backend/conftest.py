@@ -100,6 +100,12 @@ def auth_instrutora(instrutora):
 
 
 @pytest.fixture(autouse=True)
+def fotos_em_pasta_temporaria(settings, tmp_path):
+    """Nenhum teste escreve na pasta de fotos de verdade."""
+    settings.MEDIA_ROOT = tmp_path / "media"
+
+
+@pytest.fixture(autouse=True)
 def canais_na_memoria(settings):
     """Avisos em tempo real sem precisar do Redis ligado."""
     settings.CHANNEL_LAYERS = {"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}
