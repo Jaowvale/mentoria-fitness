@@ -165,3 +165,61 @@ def test_planos_devolve_a_lista():
     planos = [{"id": 1, "nome": "Básico", "nivel": "basico", "preco_mensal": "49.90"}]
 
     assert cliente_com(responde(200, planos)).planos() == planos
+
+
+# Biblioteca, vídeo e treinos
+
+
+def cliente_que_anota(corpo):
+    """Cliente que responde sempre `corpo` e guarda os pedidos recebidos."""
+    pedidos = []
+
+    def responder(requisicao):
+        pedidos.append(requisicao)
+        return httpx.Response(200, json=corpo)
+
+    return cliente_com(responder, token="abc"), pedidos
+
+
+def test_biblioteca_manda_so_os_filtros_escolhidos():
+    cliente, pedidos = cliente_que_anota([])
+
+    cliente.exercicios(busca="  tríceps ", nivel="iniciante")
+
+    assert pedidos[0].url.path == "/api/conteudo/exercicios"
+    assert dict(pedidos[0].url.params) == {"busca": "tríceps", "nivel": "iniciante"}
+    assert pedidos[0].headers["Authorization"] == "Bearer abc"
+
+
+def test_biblioteca_sem_filtro_nao_manda_nada_na_url():
+    cliente, pedidos = cliente_que_anota([])
+
+    cliente.exercicios()
+
+    assert dict(pedidos[0].url.params) == {}
+
+
+@pytest.mark.parametrize(
+    ("metodo", "argumentos", "caminho"),
+    [
+        ("filtros_da_biblioteca", (), "/api/conteudo/exercicios/filtros"),
+        ("exercicio", (7,), "/api/conteudo/exercicios/7"),
+        ("link_do_video", (3,), "/api/conteudo/videos/3/assistir"),
+        ("treinos", (), "/api/conteudo/treinos"),
+        ("treino", (5,), "/api/conteudo/treinos/5"),
+    ],
+)
+def test_cada_metodo_chama_a_rota_certa(metodo, argumentos, caminho):
+    cliente, pedidos = cliente_que_anota({"ok": True})
+
+    assert getattr(cliente, metodo)(*argumentos) == {"ok": True}
+    assert (pedidos[0].method, pedidos[0].url.path) == ("GET", caminho)
+
+
+def test_sem_plano_o_erro_guarda_o_403_para_a_tela_oferecer_os_planos():
+    cliente = cliente_com(responde(403, {"detail": "Seu plano não inclui a biblioteca."}))
+
+    with pytest.raises(ErroApi) as erro:
+        cliente.exercicios()
+
+    assert erro.value.status == 403

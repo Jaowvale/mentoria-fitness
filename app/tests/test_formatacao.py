@@ -2,6 +2,7 @@
 
 import pytest
 
+from mentoria_app import formatacao
 from mentoria_app.formatacao import data_curta, preco, status_da_assinatura
 
 
@@ -33,3 +34,34 @@ def test_data_vazia_vira_traco():
 )
 def test_status_da_assinatura(status, esperado):
     assert status_da_assinatura(status) == esperado
+
+
+@pytest.mark.parametrize(
+    ("segundos", "texto"), [(0, "0:00"), (8, "0:08"), (95, "1:35"), (3600, "60:00")]
+)
+def test_duracao_do_video(segundos, texto):
+    assert formatacao.duracao(segundos) == texto
+
+
+@pytest.mark.parametrize(
+    ("segundos", "texto"),
+    [(0, "sem descanso"), (45, "45 s de descanso"), (60, "1 min de descanso")]
+    + [(90, "1 min 30 s de descanso")],
+)
+def test_descanso(segundos, texto):
+    assert formatacao.descanso(segundos) == texto
+
+
+@pytest.mark.parametrize(
+    ("series", "repeticoes", "texto"),
+    [(4, "10", "4 x 10"), (3, "até a falha", "3 x até a falha")],
+)
+def test_series(series, repeticoes, texto):
+    assert formatacao.series(series, repeticoes) == texto
+
+
+@pytest.mark.parametrize(
+    ("total", "texto"), [(0, "sem exercícios"), (1, "1 exercício"), (6, "6 exercícios")]
+)
+def test_total_de_exercicios(total, texto):
+    assert formatacao.total_de_exercicios(total) == texto

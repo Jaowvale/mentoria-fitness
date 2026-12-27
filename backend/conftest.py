@@ -26,6 +26,16 @@ def limpar_cache():
     cache.clear()
 
 
+@pytest.fixture(autouse=True)
+def senha_rapida(settings):
+    """Só nos testes: embaralhar senha do jeito rápido (e fraco).
+
+    O jeito de produção é lento de propósito, para atrapalhar quem tenta adivinhar
+    senhas. Em centenas de testes, essa lentidão só faz esperar.
+    """
+    settings.PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+
+
 @pytest.fixture
 def aluno(db):
     return Aluno.objects.create_user(
@@ -61,6 +71,13 @@ def criar_assinatura(aluno):
         return Assinatura.objects.create(aluno=aluno, plano=plano, status=status, asaas_id=asaas_id)
 
     return _criar
+
+
+@pytest.fixture
+def aluno_basico(aluno, plano_basico, criar_assinatura):
+    """O mesmo `aluno`, agora com o plano Básico ativo."""
+    criar_assinatura(plano_basico, status=Assinatura.Status.ATIVA)
+    return aluno
 
 
 class AsaasFalso:
@@ -137,6 +154,7 @@ class BunnyFalso:
         self.falhar = False
         self.status_do_video = 4
         self.duracao = 95
+        self.largura, self.altura = 1920, 1080
         self.recebido = b""
 
     def responder(self, requisicao: httpx.Request) -> httpx.Response:
@@ -159,7 +177,14 @@ class BunnyFalso:
         if requisicao.method == "GET" and caminho.startswith("/library/123/videos/"):
             guid = caminho.split("/")[-1]
             return httpx.Response(
-                200, json={"guid": guid, "status": self.status_do_video, "length": self.duracao}
+                200,
+                json={
+                    "guid": guid,
+                    "status": self.status_do_video,
+                    "length": self.duracao,
+                    "width": self.largura,
+                    "height": self.altura,
+                },
             )
         return httpx.Response(404, json={"message": "Não encontrado"})
 

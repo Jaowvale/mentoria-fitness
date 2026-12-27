@@ -11,7 +11,6 @@ import time
 
 import pytest
 
-from cobranca.models import Assinatura
 from contas.models import Aluno
 from contas.models import Token as TokenDoAluno
 from conteudo.models import Exercicio, Video
@@ -38,11 +37,6 @@ def video(exercicio):
         bunny_video_id="vid-1",
         status=Video.Status.PRONTO,
     )
-
-
-@pytest.fixture
-def aluno_basico(plano_basico, criar_assinatura):
-    criar_assinatura(plano_basico, status=Assinatura.Status.ATIVA)
 
 
 # Assistir
@@ -149,6 +143,25 @@ def test_aviso_valido_confere_no_bunny_e_marca_pronto(client, video_processando,
     assert video_processando.duracao == 95
     # Não confia só no aviso: pergunta ao Bunny o estado real do vídeo.
     assert bunny_falso.chamadas_de("GET", "/library/123/videos/vid-1")
+
+
+def test_guarda_a_proporcao_do_video_em_pe(client, video_processando, bunny_falso):
+    # Vídeo gravado com o celular em pé: o app precisa saber para não mostrar pequenininho.
+    bunny_falso.largura, bunny_falso.altura = 1080, 1920
+
+    enviar_aviso(client, aviso())
+
+    video_processando.refresh_from_db()
+    assert video_processando.proporcao == pytest.approx(0.5625)
+
+
+def test_sem_medidas_do_bunny_fica_a_proporcao_deitada(client, video_processando, bunny_falso):
+    bunny_falso.largura, bunny_falso.altura = 0, 0
+
+    enviar_aviso(client, aviso())
+
+    video_processando.refresh_from_db()
+    assert video_processando.proporcao == pytest.approx(16 / 9)
 
 
 def test_falha_na_conversao_marca_erro(client, video_processando, bunny_falso):
