@@ -1,9 +1,14 @@
-"""Formatos do JSON do chat privado."""
+"""Formatos do JSON do chat privado e do check-in semanal."""
 
-from datetime import datetime
+from datetime import date, datetime
+from typing import Annotated
 
 from django.utils import timezone
-from ninja import Schema
+from ninja import Field, Schema
+from pydantic import StringConstraints
+
+from config.validacao import SEM_CARACTERE_NULO
+from mentoria.models import CheckIn
 
 
 class MensagemSaida(Schema):
@@ -57,3 +62,34 @@ class ConversaNaLista(MinhaConversa):
     @staticmethod
     def resolve_ultima_mensagem(conversa) -> datetime:
         return timezone.localtime(conversa.ultima_mensagem)
+
+
+# Check-in semanal
+
+
+def _texto_opcional(tamanho: int):
+    return Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, max_length=tamanho, pattern=SEM_CARACTERE_NULO),
+    ]
+
+
+class CheckInEntrada(Schema):
+    treinos_feitos: int = Field(ge=0, le=CheckIn.TREINOS_NO_MAXIMO)
+    disposicao: int = Field(ge=1, le=CheckIn.DISPOSICAO_MAXIMA)
+    dor: _texto_opcional(CheckIn.TAMANHO_DA_DOR) = ""
+    comentario: _texto_opcional(CheckIn.TAMANHO_DO_COMENTARIO) = ""
+
+
+class CheckInSaida(Schema):
+    semana: date
+    treinos_feitos: int
+    disposicao: int
+    dor: str
+    comentario: str
+
+
+class SituacaoDoCheckIn(Schema):
+    semana: date
+    feito: bool
+    conversa_id: int

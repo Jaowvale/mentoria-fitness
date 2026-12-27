@@ -1,4 +1,4 @@
-"""Rotas do chat privado entre o aluno e a instrutora.
+"""Rotas do chat privado entre o aluno e a instrutora e do check-in semanal.
 
 - GET  /api/mentoria/conversa                  a conversa do aluno logado
 - GET  /api/mentoria/conversas                 todas as conversas (só a instrutora)
@@ -8,6 +8,9 @@
 - GET  /api/mentoria/mensagens/{id}/foto       a foto de uma mensagem
 - POST /api/mentoria/conversas/{id}/lida       marcar as recebidas como lidas
 - POST /api/mentoria/conversas/{id}/resolver   encerrar o assunto (só a instrutora)
+- GET  /api/mentoria/conversas/{id}/checkins   os últimos check-ins do aluno
+- GET  /api/mentoria/checkin                   o aluno já respondeu esta semana?
+- POST /api/mentoria/checkin                   responder (uma vez por semana)
 
 Enviar é por aqui; receber na hora é pelo WebSocket (veja tempo_real.py).
 """
@@ -23,13 +26,16 @@ from config.validacao import LegendaEntrada, MensagemEntrada
 from contas.auth import TokenAluno, exigir_acesso
 from contas.limites import LimitePorPessoa
 from contas.models import Aluno
-from mentoria import fotos, servicos
+from mentoria import checkin, fotos, servicos
 from mentoria.models import Conversa, MensagemPrivada
 from mentoria.schemas import (
+    CheckInEntrada,
+    CheckInSaida,
     ConversaNaLista,
     MensagemSaida,
     MinhaConversa,
     PaginaDeMensagens,
+    SituacaoDoCheckIn,
 )
 
 router = Router(tags=["Mentoria"], auth=TokenAluno())
@@ -130,3 +136,32 @@ def resolver(request, conversa_id: int):
     _exigir_instrutora(request.auth)
     servicos.resolver(_abrir(request.auth, conversa_id))
     return Status(204, None)
+
+
+# Check-in semanal
+
+
+def _exigir_aluno_com_chat(pessoa: Aluno) -> None:
+    if pessoa.is_staff:
+        raise HttpError(403, "O check-in é respondido pelos alunos.")
+    exigir_acesso(pessoa, Recurso.CHAT_PRIVADO, SEM_CHAT)
+
+
+@router.get("/checkin", response=SituacaoDoCheckIn)
+def ver_checkin_da_semana(request):
+    _exigir_aluno_com_chat(request.auth)
+    return checkin.situacao(request.auth)
+
+
+@router.post("/checkin", response={201: CheckInSaida})
+def responder_checkin(request, dados: CheckInEntrada):
+    _exigir_aluno_com_chat(request.auth)
+    try:
+        return Status(201, checkin.responder(request.auth, **dados.model_dump()))
+    except checkin.JaRespondido as erro:
+        raise HttpError(409, "Você já fez o check-in desta semana.") from erro
+
+
+@router.get("/conversas/{conversa_id}/checkins", response=list[CheckInSaida])
+def ver_checkins(request, conversa_id: int):
+    return checkin.historico(_abrir(request.auth, conversa_id))

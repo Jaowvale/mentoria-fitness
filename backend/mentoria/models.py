@@ -62,3 +62,36 @@ class MensagemPrivada(models.Model):
 
     def __str__(self):
         return f"{self.autor.nome}: {self.texto[:40]}"
+
+
+class CheckIn(models.Model):
+    """Como foi a semana do aluno. Traz dado de saúde (dor): só ele e a instrutora veem."""
+
+    TREINOS_NO_MAXIMO = 7
+    DISPOSICAO_MAXIMA = 5
+    TAMANHO_DA_DOR = 300
+    TAMANHO_DO_COMENTARIO = 1000
+
+    aluno = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="checkins",
+        verbose_name="aluno",
+    )
+    semana = models.DateField("semana", help_text="A segunda-feira da semana.")
+    treinos_feitos = models.PositiveSmallIntegerField("treinos feitos")
+    disposicao = models.PositiveSmallIntegerField("disposição (1 a 5)")
+    dor = models.CharField("dor", max_length=TAMANHO_DA_DOR, blank=True)
+    comentario = models.TextField("comentário", blank=True)
+    criado_em = models.DateTimeField("respondido em", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "check-in"
+        verbose_name_plural = "check-ins"
+        ordering = ["-semana"]
+        constraints = [
+            models.UniqueConstraint(fields=["aluno", "semana"], name="um_checkin_por_semana"),
+        ]
+
+    def __str__(self):
+        return f"Check-in de {self.aluno.nome} ({self.semana:%d/%m/%Y})"
