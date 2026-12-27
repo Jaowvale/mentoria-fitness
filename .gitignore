@@ -19,6 +19,9 @@ staticfiles/
 media/
 *.sqlite3
 
+# Celery (anotações do beat)
+celerybeat-schedule*
+
 # Flet
 build/
 dist/

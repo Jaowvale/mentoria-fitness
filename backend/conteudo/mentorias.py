@@ -10,6 +10,7 @@ from django.db.models import Exists, OuterRef, QuerySet
 from django.utils import timezone
 
 from contas.models import Aluno
+from conteudo import lembretes
 from conteudo.models import Inscricao, Mentoria
 
 MAXIMO_DE_GRAVACOES = 30
@@ -44,7 +45,10 @@ def inscrever(aluno: Aluno, mentoria: Mentoria) -> None:
     """Tocar duas vezes no botão não é erro: a pessoa continua inscrita uma vez só."""
     if mentoria.terminou:
         raise ForaDeHora(JA_ACABOU)
-    Inscricao.objects.get_or_create(aluno=aluno, mentoria=mentoria)
+    # Quem se inscreve na véspera ou na última hora não precisa ser lembrado em seguida.
+    Inscricao.objects.get_or_create(
+        aluno=aluno, mentoria=mentoria, defaults=lembretes.ja_dispensados(mentoria)
+    )
 
 
 def desistir(aluno: Aluno, mentoria: Mentoria) -> None:

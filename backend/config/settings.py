@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 
 import environ
+from celery.schedules import crontab
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 RAIZ_REPOSITORIO = BASE_DIR.parent
@@ -110,10 +111,47 @@ CHANNEL_LAYERS = {
     }
 }
 
-# E-mail: no desenvolvimento, as mensagens aparecem no terminal.
-MAILERS = {
-    "default": {
-        "BACKEND": "django.core.mail.backends.console.EmailBackend",
+# E-mail: sem EMAIL_HOST (desenvolvimento), as mensagens aparecem no terminal.
+SERVIDOR_DE_EMAIL = env("EMAIL_HOST", default="").strip()
+if SERVIDOR_DE_EMAIL:
+    MAILERS = {
+        "default": {
+            "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+            "OPTIONS": {
+                "host": SERVIDOR_DE_EMAIL,
+                "port": env.int("EMAIL_PORT", default=587),
+                "username": env("EMAIL_USUARIO", default=""),
+                # Direto de os.environ, como a chave do Asaas: a senha pode começar com "$".
+                "password": os.environ.get("EMAIL_SENHA", ""),
+                "use_tls": True,
+                "timeout": 10,  # segundos
+            },
+        },
+    }
+else:
+    MAILERS = {"default": {"BACKEND": "django.core.mail.backends.console.EmailBackend"}}
+DEFAULT_FROM_EMAIL = env("EMAIL_REMETENTE", default="Mentoria Fitness <nao-responda@localhost>")
+# Endereço do app do aluno, para os e-mails.
+APP_URL = env("APP_URL", default="http://127.0.0.1:8550")
+
+# Tarefas em segundo plano. O "beat" olha a agenda abaixo e põe a tarefa na fila (Redis);
+# o "worker" tira da fila e executa.
+CELERY_BROKER_URL = REDIS_URL
+CELERY_TIMEZONE = TIME_ZONE
+CELERY_TASK_IGNORE_RESULT = True
+CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
+INTERVALO_DOS_LEMBRETES_SEGUNDOS = 5 * 60
+CELERY_BEAT_SCHEDULE = {
+    "lembretes-das-mentorias": {
+        "task": "conteudo.tasks.lembrar_das_mentorias",
+        "schedule": INTERVALO_DOS_LEMBRETES_SEGUNDOS,
+        # Worker desligado: a tarefa vence em vez de acumular na fila.
+        "options": {"expires": INTERVALO_DOS_LEMBRETES_SEGUNDOS},
+    },
+    "lembrete-do-checkin": {
+        "task": "mentoria.tasks.lembrar_do_checkin",
+        "schedule": crontab(day_of_week="sunday", hour=18, minute=0),
+        "options": {"expires": 3 * 60 * 60},
     },
 }
 

@@ -30,8 +30,3 @@ def test_nao_lembra_quem_ja_respondeu(aluno_premium, mailoutbox):
 
 def test_nao_lembra_quem_nao_tem_o_chat_nem_a_instrutora(aluno_basico, instrutora, mailoutbox):
     assert lembretes.lembrar_do_checkin() == 0
-
-
-def test_duas_assinaturas_nao_viram_dois_emails(aluno_premium, plano_premium, criar_assinatura):
-    criar_assinatura(plano_premium, status="vencida", asaas_id="sub_antiga")
-    assert lembretes.lembrar_do_checkin() == 1

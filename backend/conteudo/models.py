@@ -223,6 +223,10 @@ class Inscricao(models.Model):
         verbose_name="aluno",
     )
     presenca = models.BooleanField("compareceu", default=False)
+    # Para qual horário cada lembrete já saiu. Guardar o horário, e não um "sim/não",
+    # faz o aviso sair de novo sozinho quando a instrutora muda a data.
+    vespera_avisada = models.DateTimeField(null=True, editable=False)
+    uma_hora_avisada = models.DateTimeField(null=True, editable=False)
 
     class Meta:
         verbose_name = "inscrição"
