@@ -14,7 +14,7 @@ from mentoria_app.telas import componentes as c
 
 ROTA = "/mentoria/checkin"
 TITULO = "Check-in da semana"
-JA_FEITO = "Você já fez o check-in desta semana. Até a próxima segunda!"
+JA_FEITO = "Você já fez o check-in desta semana. O próximo abre na sexta-feira."
 FALTOU_ESCOLHER = "Escolha quantos treinos você fez e a sua disposição."
 QUEM_VE = "Só você e a instrutora veem as respostas."
 SEM_CHECKINS = "Nenhum check-in ainda."

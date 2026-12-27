@@ -23,7 +23,7 @@ backend/
   contas/     Aluno (usuário com login por e-mail) e tokens do app
   cobranca/   Plano, Assinatura e Pagamento
   conteudo/   salas, exercícios, vídeos, treinos e mentorias ao vivo
-  mentoria/   chat privado aluno x instrutora
+  mentoria/   chat privado aluno x instrutora e check-in semanal
 app/          app do aluno (Flet), conversa com o backend só pela API
   mentoria_app/api.py     cliente da API (único lugar com requisições HTTP)
   mentoria_app/rotas.py   mapa das rotas e para onde o "voltar" leva
@@ -186,6 +186,17 @@ Como funciona:
 
 No deploy: limitar o tamanho do corpo dos pedidos no proxy, guardar `backend/media/` num armazenamento privado e, se o app rodar em mais de um processo, definir a mesma `FLET_SECRET_KEY` para todos.
 
+### Check-in semanal
+
+| Método | Rota | O que faz |
+| --- | --- | --- |
+| GET | `/api/mentoria/checkin` | Diz de qual semana é a pergunta e se o aluno já respondeu |
+| POST | `/api/mentoria/checkin` | Responde: treinos feitos, disposição (1 a 5), dor e comentário |
+| GET | `/api/mentoria/conversas/{id}/checkins` | Os últimos 12, para o aluno e para a instrutora |
+
+- Um por semana, garantido pelo banco. Abre na sexta, sobre a semana que está acabando, e aceita resposta até a quinta seguinte.
+- O resumo entra no chat: a instrutora é avisada na hora e responde ali mesmo.
+
 ### Comunidade (salas de grupo)
 
 | Método | Rota | O que faz |
@@ -206,6 +217,6 @@ O `manage.py runserver` ainda serve para a API e o painel, mas sem o chat ao viv
 1. ✅ Projeto Django, usuário personalizado, modelos, login por e-mail, Django Admin, Docker Compose
 2. ✅ Asaas (sandbox), webhooks e regra de acesso por plano
 3. ✅ Bunny Stream, biblioteca e treinos no app, com o vídeo tocando dentro dele
-4. 🔶 Chat privado ✅ e salas de grupo ✅ com foto no chat ✅ (check-in semanal a fazer)
+4. ✅ Chat privado com foto, salas de grupo e check-in semanal
 5. Agenda de mentorias e lembretes por e-mail
 6. Deploy, termos de uso e LGPD, turma piloto

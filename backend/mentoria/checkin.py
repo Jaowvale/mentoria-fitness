@@ -15,19 +15,25 @@ from mentoria import servicos
 from mentoria.models import CheckIn, Conversa
 
 SEMANAS_NO_HISTORICO = 12
+SEXTA_FEIRA = 4  # em Python, segunda é 0
 
 
 class JaRespondido(Exception):
     """O aluno já fez o check-in desta semana."""
 
 
-def segunda_feira(dia: date) -> date:
-    return dia - timedelta(days=dia.weekday())
+def semana_do_checkin(hoje: date) -> date:
+    """A segunda-feira da semana sobre a qual o app pergunta.
+
+    O check-in abre na sexta e aceita resposta até a quinta seguinte: de segunda a
+    quinta, a pergunta ainda é sobre a semana passada, já que a nova mal começou.
+    """
+    na_semana_certa = hoje - timedelta(days=SEXTA_FEIRA)
+    return na_semana_certa - timedelta(days=na_semana_certa.weekday())
 
 
 def semana_atual() -> date:
-    """A segunda-feira desta semana, no horário do Brasil."""
-    return segunda_feira(timezone.localdate())
+    return semana_do_checkin(timezone.localdate())  # no horário do Brasil
 
 
 def situacao(aluno: Aluno) -> dict:
