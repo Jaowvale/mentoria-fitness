@@ -10,6 +10,9 @@ import httpx
 TEMPO_LIMITE_SEGUNDOS = 15
 TEMPO_LIMITE_DA_FOTO = 60  # internet de celular pode demorar para mandar
 
+# O nosso backend está bem, mas o Asaas ou a fila de e-mails não: ele explica o motivo.
+SERVICO_DE_FORA_FALHOU = {httpx.codes.BAD_GATEWAY, httpx.codes.SERVICE_UNAVAILABLE}
+
 SEM_CONEXAO = "Sem conexão com o servidor. Verifique a internet e tente de novo."
 MUITAS_TENTATIVAS = "Muitas tentativas seguidas. Espere alguns minutos e tente de novo."
 ERRO_NO_SERVIDOR = "O servidor teve um problema. Tente de novo em instantes."
@@ -21,6 +24,7 @@ NOMES_DOS_CAMPOS = {
     "senha": "senha",
     "nome": "nome",
     "telefone": "telefone",
+    "codigo": "código",
     "cpf": "CPF",
     "plano_id": "plano",
     "texto": "mensagem",
@@ -82,6 +86,18 @@ class ClienteApi:
     def sair(self) -> None:
         self._pedir("POST", "/contas/sair")
 
+    def pedir_codigo(self, email: str) -> str:
+        """Esqueci minha senha. Devolve o aviso, que é igual com e sem conta."""
+        return self._pedir("POST", "/contas/senha/codigo", json={"email": email})["detail"]
+
+    def trocar_senha(self, email: str, codigo: str, senha: str) -> str:
+        """Devolve o token: quem troca a senha já entra."""
+        dados = {"email": email, "codigo": codigo, "senha": senha}
+        return self._pedir("POST", "/contas/senha", json=dados)["token"]
+
+    def apagar_conta(self, senha: str) -> None:
+        self._pedir("DELETE", "/contas/eu", json={"senha": senha})
+
     # Cobrança
 
     def planos(self) -> list[dict]:
@@ -98,6 +114,10 @@ class ClienteApi:
 
     def assinar(self, plano_id: int, cpf: str) -> dict:
         return self._pedir("POST", "/cobranca/assinar", json={"plano_id": plano_id, "cpf": cpf})
+
+    def cancelar_plano(self) -> None:
+        """Só faz o pedido: o plano termina quando o Asaas confirmar ao backend."""
+        self._pedir("POST", "/cobranca/cancelar")
 
     # Biblioteca e treinos
 
@@ -234,7 +254,7 @@ def _mensagem_de_erro(resposta: httpx.Response) -> str:
     """Transforma a resposta de erro do backend num texto para o aluno."""
     if resposta.status_code == httpx.codes.TOO_MANY_REQUESTS:
         return MUITAS_TENTATIVAS
-    if resposta.is_server_error:
+    if resposta.is_server_error and resposta.status_code not in SERVICO_DE_FORA_FALHOU:
         return ERRO_NO_SERVIDOR  # nunca mostrar detalhe técnico do servidor
 
     try:

@@ -6,7 +6,7 @@ import flet as ft
 
 from mentoria_app import formatacao
 from mentoria_app.api import ErroApi
-from mentoria_app.telas import checkin, mentorias, treinos
+from mentoria_app.telas import checkin, conta, mentorias, treinos
 from mentoria_app.telas import componentes as c
 
 
@@ -86,6 +86,9 @@ def tela(app) -> ft.View:
     async def ir_para_planos(_=None):
         await app.ir("/planos")
 
+    async def ir_para_conta(_=None):
+        await app.ir(conta.ROTA)
+
     async def sair(_=None):
         await app.sair()
 
@@ -108,7 +111,12 @@ def tela(app) -> ft.View:
                 [mensagens, ft.TextButton("Abrir o chat", on_click=abrir_chat)],
             ),
         ],
-        acoes=[ft.TextButton("Sair", on_click=sair)],
+        acoes=[
+            ft.IconButton(
+                ft.Icons.ACCOUNT_CIRCLE_OUTLINED, tooltip="Minha conta", on_click=ir_para_conta
+            ),
+            ft.TextButton("Sair", on_click=sair),
+        ],
         menu=c.menu(app, "/inicio"),
     )
 

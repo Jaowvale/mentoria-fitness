@@ -7,6 +7,7 @@ import flet as ft
 from mentoria_app import tema
 from mentoria_app.api import ErroApi
 from mentoria_app.telas import componentes as c
+from mentoria_app.telas import nova_senha
 
 
 def tela(app) -> ft.View:
@@ -38,6 +39,10 @@ def tela(app) -> ft.View:
     async def ir_para_cadastro(_=None):
         await app.ir("/cadastro")
 
+    async def esqueci(_=None):
+        app.email_informado = (email.value or "").strip()
+        await app.ir(nova_senha.ROTA)
+
     return c.tela(
         "/",
         tema.NOME_DO_APP,
@@ -48,6 +53,7 @@ def tela(app) -> ft.View:
             senha,
             erro,
             ft.Row([botao, rodando]),
+            ft.TextButton("Esqueci minha senha", on_click=esqueci),
             ft.TextButton("Ainda não tenho conta: criar agora", on_click=ir_para_cadastro),
         ],
     )

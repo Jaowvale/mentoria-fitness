@@ -3,6 +3,7 @@
 Rotas (como endereços de páginas):
     /                       Entrar
     /cadastro               Criar conta
+    /esqueci-a-senha        Criar senha nova com o código do e-mail
     /inicio                 Início
     /biblioteca             Biblioteca      -> /biblioteca/7           exercício 7
     /treinos                Meus treinos    -> /treinos/5              ficha 5
@@ -11,12 +12,13 @@ Rotas (como endereços de páginas):
     /comunidade             Salas de grupo  -> /comunidade/3           sala 3
     /planos                 Planos e pagamento (aberta pelo Início)
     /mentorias              Mentorias ao vivo (aberta pelo Início)
+    /conta                  Minha conta (aberta pelo Início)
 
 A instrutora tem outras telas principais:
     /conversas              Conversas       -> /conversas/4            conversa 4
                                             -> /conversas/4/checkins   check-ins do aluno
 
-Quem não entrou só vê / e /cadastro. Qualquer outra rota volta para /.
+Quem não entrou só vê as três primeiras. Qualquer outra rota volta para /.
 """
 
 import asyncio
@@ -31,6 +33,7 @@ from mentoria_app.telas import (
     cadastro,
     checkin,
     comunidade,
+    conta,
     conversa,
     conversas,
     entrar,
@@ -38,16 +41,22 @@ from mentoria_app.telas import (
     ficha,
     inicio,
     mentorias,
+    nova_senha,
     planos,
     sala,
     treinos,
 )
 
-ROTAS_PUBLICAS = {"/": entrar.tela, "/cadastro": cadastro.tela}
+ROTAS_PUBLICAS = {
+    "/": entrar.tela,
+    "/cadastro": cadastro.tela,
+    nova_senha.ROTA: nova_senha.tela,
+}
 TELAS = {
     "/inicio": inicio.tela,
     "/planos": planos.tela,
     "/mentorias": mentorias.tela,
+    conta.ROTA: conta.tela,
     "/biblioteca": biblioteca.tela,
     "/biblioteca/{exercicio_id}": exercicio.tela,
     "/treinos": treinos.tela,
@@ -68,6 +77,9 @@ class Aplicativo:
         self.page = page
         self.cliente = ClienteApi(API_URL)  # sem token até o aluno entrar
         self.aluno: dict | None = None
+        self.email_informado = ""  # digitado na entrada, reaproveitado em "esqueci a senha"
+        # ID da assinatura com cancelamento pedido, enquanto o Asaas não confirma.
+        self.cancelamento_pedido: int | None = None
         self._escuta = None  # tarefa que ouve os avisos ao vivo
         self._interessados = {}  # rota da tela -> função que recebe os avisos
 
@@ -163,6 +175,16 @@ class Aplicativo:
             await asyncio.to_thread(self.cliente.sair)
         except ErroApi:
             pass  # sem internet ou sessão já vencida: o aluno sai do app do mesmo jeito
+        await self._esquecer_sessao()
+
+    async def conta_apagada(self) -> None:
+        """Como sair, mas sem avisar o backend: o token foi apagado junto com a conta."""
+        self.desligar_ao_vivo()
+        await self._esquecer_sessao()
+        self.page.show_dialog(ft.SnackBar(ft.Text("Sua conta foi apagada.")))
+
+    async def _esquecer_sessao(self) -> None:
         self.cliente = ClienteApi(API_URL)
         self.aluno = None
+        self.cancelamento_pedido = None
         await self.ir("/")

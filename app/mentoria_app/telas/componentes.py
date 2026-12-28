@@ -169,3 +169,46 @@ def selo(texto: str) -> ft.Container:
         border_radius=12,
         bgcolor=ft.Colors.SECONDARY_CONTAINER,
     )
+
+
+def botao_de_perigo(texto: str, ao_tocar) -> ft.OutlinedButton:
+    """Para o que não dá para desfazer. Sempre abre um `confirmar` antes."""
+    return ft.OutlinedButton(texto, on_click=ao_tocar, style=ft.ButtonStyle(color=tema.COR_ERRO))
+
+
+def confirmar(app, *, titulo: str, conteudo: list, botao: str, acao, depois) -> None:
+    """Janela "tem certeza?". `acao` faz o pedido; se falhar, o motivo aparece na janela,
+    que continua aberta. Se der certo, a janela fecha e `depois` roda.
+
+    O outro botão é "Voltar", e não "Cancelar", para não confundir com cancelar o plano.
+    """
+    erro = texto_de_erro()
+
+    def fechar(_=None):
+        app.page.pop_dialog()
+
+    async def ao_confirmar(_=None):
+        confirma.disabled = True
+        mostrar_erro(erro, "")
+        app.page.update()
+        try:
+            await acao()
+        except ErroApi as falha:
+            mostrar_erro(erro, str(falha))
+            confirma.disabled = False
+            app.page.update()
+            return
+        fechar()
+        await depois()
+
+    confirma = ft.FilledButton(
+        botao, on_click=ao_confirmar, style=ft.ButtonStyle(bgcolor=tema.COR_ERRO)
+    )
+    app.page.show_dialog(
+        ft.AlertDialog(
+            modal=True,
+            title=ft.Text(titulo),
+            content=ft.Column([*conteudo, erro], tight=True, spacing=16),
+            actions=[ft.TextButton("Voltar", on_click=fechar), confirma],
+        )
+    )

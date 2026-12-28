@@ -42,6 +42,12 @@ def tela(app) -> ft.View:
     )
 
 
+O_QUE_ACONTECE_AO_CANCELAR = (
+    "Você perde o acesso assim que o Asaas confirmar, mesmo que o mês já esteja pago. "
+    "Não haverá novas cobranças. Para voltar, é só assinar de novo."
+)
+
+
 def _cartao_do_plano(app, plano: dict) -> ft.Card:
     beneficios = tema.BENEFICIOS_POR_NIVEL.get(plano["nivel"], [])
     cpf = ft.TextField(
@@ -96,6 +102,15 @@ def _minha_assinatura(app, assinatura: dict) -> list:
             ft.Text("Depois de pagar, a liberação é automática em alguns minutos.", size=12)
         )
 
+    if app.cancelamento_pedido == assinatura["id"]:
+        linhas.append(
+            ft.Text("Cancelamento pedido. A situação muda aqui quando o Asaas confirmar.")
+        )
+    else:
+        linhas.append(
+            c.botao_de_perigo("Cancelar plano", lambda _=None: _cancelar(app, assinatura))
+        )
+
     async def ir_para_inicio(_=None):
         await app.ir("/inicio")
 
@@ -111,3 +126,21 @@ def _minha_assinatura(app, assinatura: dict) -> list:
             ]
         ),
     ]
+
+
+def _cancelar(app, assinatura: dict) -> None:
+    async def pedir():
+        await asyncio.to_thread(app.cliente.cancelar_plano)
+
+    async def mostrar_pedido():
+        app.cancelamento_pedido = assinatura["id"]
+        app.mostrar_rota()
+
+    c.confirmar(
+        app,
+        titulo="Cancelar o plano?",
+        conteudo=[ft.Text(O_QUE_ACONTECE_AO_CANCELAR)],
+        botao="Cancelar plano",
+        acao=pedir,
+        depois=mostrar_pedido,
+    )

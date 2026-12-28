@@ -98,11 +98,15 @@ Dentro de `backend/` ou de `app/` (cada um tem os próprios testes):
 | --- | --- | --- |
 | POST | `/api/contas/cadastro` | Cria a conta (exige aceite dos termos) e devolve o token |
 | POST | `/api/contas/login` | Entra com e-mail e senha e devolve o token |
+| POST | `/api/contas/senha/codigo` | Esqueci minha senha: envia um código por e-mail |
+| POST | `/api/contas/senha` | Confere o código, troca a senha e devolve o token |
 | GET | `/api/contas/eu` | Dados do aluno logado |
 | POST | `/api/contas/sair` | Invalida o token atual |
 | DELETE | `/api/contas/eu` | Apaga a conta (LGPD), pedindo a senha |
 
-O app envia o token no cabeçalho `Authorization: Bearer <token>`. No banco fica só o hash do token, que vence em 30 dias e é invalidado ao sair ou trocar a senha. Apagar a conta, pelo app ou pelo painel, cancela antes a assinatura no Asaas; se o Asaas falhar, a conta não é apagada.
+O app envia o token no cabeçalho `Authorization: Bearer <token>`. No banco fica só o hash do token, que vence em 30 dias e é invalidado ao sair ou trocar a senha. Apagar a conta (pelo app ou pelo painel) ou desativar o aluno no painel cancela antes a assinatura no Asaas; se o Asaas falhar, nada muda. Se ele responder que a assinatura já não existe, ela conta como cancelada.
+
+**Esqueci minha senha:** o código tem 6 números, vale 15 minutos e serve uma vez. São no máximo 3 pedidos por hora e 5 erros a cada 15 minutos. A resposta é a mesma com e sem conta. Quem envia é o worker do Celery: sem `EMAIL_HOST`, o código aparece no terminal dele.
 
 **Limite de senha:** 10 tentativas a cada 15 minutos por e-mail, somando app, painel e "apagar conta"; acertar zera a contagem. Há também 30 logins e 30 cadastros por minuto por endereço de rede. As contagens ficam no Redis; se ele cair, continuam na memória de cada processo. No servidor, `PROXIES_CONFIAVEIS=1` faz valer o endereço anotado pelo proxy; sem proxy (0), o cabeçalho `X-Forwarded-For` é ignorado.
 

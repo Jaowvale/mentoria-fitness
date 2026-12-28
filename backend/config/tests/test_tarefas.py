@@ -20,8 +20,10 @@ def test_a_agenda_usa_o_horario_do_brasil():
 
 @pytest.mark.django_db
 def test_as_tarefas_rodam():
+    from contas.tasks import enviar_codigo_de_senha
     from conteudo.tasks import lembrar_das_mentorias
     from mentoria.tasks import lembrar_do_checkin
 
     assert lembrar_das_mentorias() == 0
     assert lembrar_do_checkin() == 0
+    assert enviar_codigo_de_senha("ninguem@exemplo.com") is False
