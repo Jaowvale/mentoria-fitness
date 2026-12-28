@@ -52,6 +52,8 @@ def test_cadeia_diz_para_onde_voltar(rota, esperado):
         ("/mentoria/checkin", False, ["/mentoria", "/mentoria/checkin"]),
         ("/mentorias", False, ["/inicio", "/mentorias"]),
         ("/mentorias", True, ["/conversas"]),
+        ("/conta", False, ["/inicio", "/conta"]),
+        ("/conta", True, ["/conversas"]),
         ("/conversas/4/checkins", True, ["/conversas", "/conversas/4", "/conversas/4/checkins"]),
         ("/mentoria/checkin", True, ["/conversas"]),
         ("/conversas/4/checkins", False, ["/inicio"]),

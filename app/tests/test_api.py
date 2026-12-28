@@ -111,6 +111,22 @@ def test_erro_no_servidor_nao_mostra_detalhe_tecnico():
     assert "servidor" in str(erro.value)
 
 
+@pytest.mark.parametrize("status", [502, 503])
+def test_servico_de_fora_com_problema_mostra_o_motivo(status):
+    """Asaas ou fila fora do ar: o backend explica, e o aluno precisa saber que não deu certo."""
+    cliente = cliente_com(responde(status, {"detail": "Não foi possível cancelar agora."}))
+
+    with pytest.raises(ErroApi, match="Não foi possível cancelar agora."):
+        cliente.cancelar_plano()
+
+
+def test_proxy_fora_do_ar_nao_mostra_a_pagina_dele():
+    cliente = cliente_com(lambda _: httpx.Response(502, text="<html>Bad Gateway</html>"))
+
+    with pytest.raises(ErroApi, match="O servidor teve um problema"):
+        cliente.cancelar_plano()
+
+
 def test_sem_internet_vira_mensagem_amigavel():
     def responder(requisicao):
         raise httpx.ConnectError("falhou", request=requisicao)
