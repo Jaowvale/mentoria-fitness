@@ -22,7 +22,14 @@ TEMPO_LIMITE_SEGUNDOS = 15
 
 
 class ErroAsaas(Exception):
-    """Qualquer falha ao falar com o Asaas (fora do ar, chave errada, dado recusado)."""
+    """Qualquer falha ao falar com o Asaas (fora do ar, chave errada, dado recusado).
+
+    `status` é o código HTTP da resposta; None se o Asaas nem respondeu.
+    """
+
+    def __init__(self, mensagem: str, status: int | None = None):
+        super().__init__(mensagem)
+        self.status = status
 
 
 def _codigos_de_erro(resposta: httpx.Response) -> str:
@@ -65,7 +72,9 @@ class ClienteAsaas:
                 resposta.status_code,
                 _codigos_de_erro(resposta),
             )
-            raise ErroAsaas(f"O Asaas respondeu com erro {resposta.status_code}.")
+            raise ErroAsaas(
+                f"O Asaas respondeu com erro {resposta.status_code}.", status=resposta.status_code
+            )
         return resposta.json()
 
     def criar_cliente(
@@ -114,3 +123,13 @@ class ClienteAsaas:
     def remover_assinatura(self, assinatura_id: str) -> None:
         """Encerra a recorrência. O Asaas apaga as cobranças pendentes e avisa por webhook."""
         self._requisitar("DELETE", f"/subscriptions/{assinatura_id}")
+
+    def existe(self, tipo: str, identificador: str) -> bool:
+        """`tipo` é "subscriptions" ou "customers". O que foi apagado conta como inexistente."""
+        try:
+            dados = self._requisitar("GET", f"/{tipo}/{identificador}")
+        except ErroAsaas as erro:
+            if erro.status == httpx.codes.NOT_FOUND:
+                return False
+            raise
+        return not dados.get("deleted")

@@ -1,4 +1,4 @@
-"""Limite de tentativas de senha por e-mail, usado no login do app, no painel e no apagar conta.
+"""Limites contados por e-mail: senha, código de "esqueci minha senha" e pedidos de código.
 
 O limite por endereço de rede não basta: quem usa vários computadores passa por ele.
 Contando por e-mail, uma conta aceita no máximo 10 senhas a cada 15 minutos, venham
@@ -10,35 +10,44 @@ alguns minutos. É o preço de não deixar adivinhar a senha.
 
 import hashlib
 import time
+from dataclasses import dataclass
 
 from django.core.cache import cache
 
-MAXIMO_DE_TENTATIVAS = 10
-JANELA_SEGUNDOS = 15 * 60
 MUITAS_TENTATIVAS = "Muitas tentativas seguidas. Espere 15 minutos e tente de novo."
+MUITOS_CODIGOS = "Você já pediu 3 códigos. Espere uma hora para pedir outro."
 
 
-def _chave(email: str) -> str:
-    """Uma chave por e-mail e por período de 15 minutos; o e-mail vira hash (LGPD)."""
-    pessoa = hashlib.sha256(email.strip().lower().encode()).hexdigest()
-    periodo = int(time.time() // JANELA_SEGUNDOS)
-    return f"tentativas_de_senha:{pessoa}:{periodo}"
+@dataclass(frozen=True)
+class LimitePorEmail:
+    nome: str
+    maximo: int
+    janela_segundos: int
+
+    def _chave(self, email: str) -> str:
+        """Uma chave por e-mail e por período; o e-mail vira hash (LGPD)."""
+        pessoa = hashlib.sha256(email.strip().lower().encode()).hexdigest()
+        periodo = int(time.time() // self.janela_segundos)
+        return f"{self.nome}:{pessoa}:{periodo}"
+
+    def pode(self, email: str) -> bool:
+        """Conta mais uma tentativa e diz se ela ainda está dentro do limite.
+
+        Conta ANTES de conferir: assim, cem pedidos ao mesmo tempo não passam juntos.
+        """
+        chave = self._chave(email)
+        cache.add(chave, 0, self.janela_segundos)
+        try:
+            return cache.incr(chave) <= self.maximo
+        except ValueError:
+            # A contagem sumiu entre as duas linhas (outro login acertou, ou o Redis caiu).
+            return True
+
+    def esquecer(self, email: str) -> None:
+        """Acertou: a contagem volta a zero."""
+        cache.delete(self._chave(email))
 
 
-def pode_tentar(email: str) -> bool:
-    """Conta mais uma tentativa e diz se ela ainda está dentro do limite.
-
-    Conta ANTES de conferir a senha: assim, cem pedidos ao mesmo tempo não passam juntos.
-    """
-    chave = _chave(email)
-    cache.add(chave, 0, JANELA_SEGUNDOS)
-    try:
-        return cache.incr(chave) <= MAXIMO_DE_TENTATIVAS
-    except ValueError:
-        # A contagem sumiu entre as duas linhas (outro login acertou, ou o Redis caiu).
-        return True
-
-
-def esquecer_tentativas(email: str) -> None:
-    """Acertou a senha: a contagem volta a zero."""
-    cache.delete(_chave(email))
+SENHA = LimitePorEmail("tentativas_de_senha", maximo=10, janela_segundos=15 * 60)
+CODIGO = LimitePorEmail("tentativas_de_codigo", maximo=5, janela_segundos=15 * 60)
+PEDIDO_DE_CODIGO = LimitePorEmail("pedidos_de_codigo", maximo=3, janela_segundos=60 * 60)

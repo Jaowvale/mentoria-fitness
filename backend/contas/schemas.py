@@ -49,6 +49,17 @@ class LoginEntrada(Schema):
     _validar_email = field_validator("email")(_email_valido)
 
 
+class EmailEntrada(Schema):
+    email: str = Field(max_length=254)
+
+    _validar_email = field_validator("email")(_email_valido)
+
+
+class SenhaNovaEntrada(EmailEntrada):
+    codigo: str = Field(pattern=r"^[0-9]{6}$")
+    senha: str = Field(max_length=128)
+
+
 class SenhaEntrada(Schema):
     senha: str = Field(max_length=128)
 

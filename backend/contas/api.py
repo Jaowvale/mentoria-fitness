@@ -1,4 +1,4 @@
-"""Rotas (endereços) de cadastro, login, saída e exclusão de conta.
+"""Rotas (endereços) de cadastro, login, senha esquecida, saída e exclusão de conta.
 
 Como funciona uma rota no Django Ninja:
 
@@ -14,14 +14,17 @@ Como funciona uma rota no Django Ninja:
 
 Códigos HTTP usados aqui: 200 ok, 201 criado, 204 ok sem conteúdo,
 400 dado inválido, 401 não autenticado, 409 conflito (já existe),
-422 formato errado, 429 tentativas demais.
+422 formato errado, 429 tentativas demais, 503 serviço fora do ar.
 """
+
+import logging
 
 from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
+from kombu.exceptions import OperationalError
 from ninja import Router
 from ninja.errors import HttpError
 from ninja.responses import Status
@@ -29,24 +32,38 @@ from ninja.responses import Status
 from cobranca.asaas import ErroAsaas
 from cobranca.servicos import encerrar_cobranca
 from contas.auth import TokenAluno
+from contas.codigos import CodigoInvalido, trocar_senha
 from contas.limites import LIMITE_DE_CADASTRO, LIMITE_DE_LOGIN, LimitePorEndereco
 from contas.models import Aluno, Token
 from contas.schemas import (
     AlunoSaida,
     CadastroEntrada,
     CadastroSaida,
+    EmailEntrada,
     Erro,
     LoginEntrada,
     SenhaEntrada,
+    SenhaNovaEntrada,
     TokenSaida,
 )
-from contas.tentativas import MUITAS_TENTATIVAS, esquecer_tentativas, pode_tentar
+from contas.tasks import enviar_codigo_de_senha
+from contas.tentativas import (
+    CODIGO,
+    MUITAS_TENTATIVAS,
+    MUITOS_CODIGOS,
+    PEDIDO_DE_CODIGO,
+    SENHA,
+)
+
+logger = logging.getLogger(__name__)
 
 # Um Router agrupa rotas; em config/api.py ele é montado em /api/contas.
 router = Router(tags=["Contas"])
 
 MENSAGEM_LOGIN_INVALIDO = "E-mail ou senha incorretos."
 EMAIL_JA_USADO = "Já existe uma conta com esse e-mail."
+CODIGO_A_CAMINHO = "Se este e-mail tiver uma conta, o código chega em alguns minutos."
+CODIGO_INVALIDO = "Código errado ou vencido. Confira o e-mail ou peça outro código."
 
 
 @router.post(
@@ -97,7 +114,7 @@ def cadastrar(request, dados: CadastroEntrada):
 )
 def entrar(request, dados: LoginEntrada):
     """Confere e-mail e senha e devolve um token novo."""
-    if not pode_tentar(dados.email):
+    if not SENHA.pode(dados.email):
         raise HttpError(429, MUITAS_TENTATIVAS)
     # authenticate compara o hash da senha digitada com o hash guardado.
     aluno = authenticate(request, username=dados.email, password=dados.senha)
@@ -105,7 +122,49 @@ def entrar(request, dados: LoginEntrada):
         # Mesma mensagem para e-mail inexistente e senha errada: assim ninguém
         # descobre pelo login quais e-mails têm conta.
         raise HttpError(401, MENSAGEM_LOGIN_INVALIDO)
-    esquecer_tentativas(dados.email)
+    SENHA.esquecer(dados.email)
+    return {"token": Token.objects.emitir(aluno)}
+
+
+@router.post(
+    "/senha/codigo",
+    response={202: Erro, 429: Erro, 503: Erro},
+    throttle=[LimitePorEndereco(LIMITE_DE_LOGIN, "codigo_de_senha")],
+)
+def pedir_codigo(request, dados: EmailEntrada):
+    """Esqueci minha senha, passo 1: envia um código por e-mail.
+
+    A resposta é a mesma com e sem conta. Quem procura a conta é a tarefa, no worker:
+    assim nem o tempo de resposta entrega quem é aluno.
+    """
+    if not PEDIDO_DE_CODIGO.pode(dados.email):
+        raise HttpError(429, MUITOS_CODIGOS)
+    try:
+        enviar_codigo_de_senha.delay(dados.email)
+    except OperationalError:
+        logger.error("Código de senha não entrou na fila: Redis fora do ar.")
+        return Status(503, {"detail": "Não foi possível enviar o código agora. Tente de novo."})
+    return Status(202, {"detail": CODIGO_A_CAMINHO})
+
+
+@router.post(
+    "/senha",
+    response={200: TokenSaida, 400: Erro, 429: Erro},
+    throttle=[LimitePorEndereco(LIMITE_DE_LOGIN, "trocar_senha")],
+)
+def senha_nova(request, dados: SenhaNovaEntrada):
+    """Esqueci minha senha, passo 2: confere o código, troca a senha e já entra."""
+    if not CODIGO.pode(dados.email):
+        raise HttpError(429, MUITAS_TENTATIVAS)
+    try:
+        aluno = trocar_senha(dados.email, dados.codigo, dados.senha)
+    except CodigoInvalido:
+        return Status(400, {"detail": CODIGO_INVALIDO})
+    except ValidationError as erro:
+        CODIGO.esquecer(dados.email)  # o código estava certo; só a senha é fraca
+        return Status(400, {"detail": list(erro.messages)})
+    CODIGO.esquecer(dados.email)
+    SENHA.esquecer(dados.email)
     return {"token": Token.objects.emitir(aluno)}
 
 
@@ -139,11 +198,11 @@ def apagar_conta(request, dados: SenhaEntrada):
     assinaturas, mensagens e treinos do aluno.
     """
     aluno = request.auth
-    if not pode_tentar(aluno.email):
+    if not SENHA.pode(aluno.email):
         raise HttpError(429, MUITAS_TENTATIVAS)
     if not aluno.check_password(dados.senha):
         raise HttpError(401, "Senha incorreta.")
-    esquecer_tentativas(aluno.email)
+    SENHA.esquecer(aluno.email)
 
     # Antes de apagar, encerra a cobrança no Asaas. Se o Asaas falhar, a conta
     # NÃO é apagada: senão o aluno seguiria pagando sem ter mais conta.

@@ -23,6 +23,10 @@ STATUS_EM_ANDAMENTO = [
 ]
 
 
+# Respostas em que vale perguntar "essa assinatura ainda existe?" antes de desistir.
+RECUSAS_A_CONFERIR = {400, 404}
+
+
 class JaTemAssinatura(Exception):
     """O aluno já tem uma assinatura pendente, ativa ou vencida."""
 
@@ -123,7 +127,27 @@ def encerrar_cobranca(aluno) -> None:
 def cancelar_no_asaas(assinatura: Assinatura) -> None:
     """Pede ao Asaas para encerrar. O status local muda pelo webhook SUBSCRIPTION_DELETED.
 
+    Exceção: se o Asaas diz que ela já não existe, nenhum webhook vai chegar. Aí a
+    cópia local vira CANCELADA aqui mesmo, porque quem informou foi o próprio Asaas.
+
     Pode levantar ErroAsaas.
     """
-    if assinatura.asaas_id:
-        cliente_asaas().remover_assinatura(assinatura.asaas_id)
+    if not assinatura.asaas_id:
+        return
+    asaas = cliente_asaas()
+    try:
+        asaas.remover_assinatura(assinatura.asaas_id)
+    except ErroAsaas as erro:
+        if erro.status not in RECUSAS_A_CONFERIR or not _ja_encerrada(asaas, assinatura):
+            raise
+        logger.warning("Assinatura %s já não existe no Asaas.", assinatura.asaas_id)
+        assinatura.status = Assinatura.Status.CANCELADA
+        assinatura.save(update_fields=["status"])
+
+
+def _ja_encerrada(asaas: ClienteAsaas, assinatura: Assinatura) -> bool:
+    """Se nem o cliente existe, a chave pode ser de outra conta do Asaas: na dúvida, não."""
+    if asaas.existe("subscriptions", assinatura.asaas_id):
+        return False
+    cliente_id = assinatura.aluno.asaas_cliente_id
+    return not cliente_id or asaas.existe("customers", cliente_id)
