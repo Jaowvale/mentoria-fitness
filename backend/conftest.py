@@ -125,11 +125,15 @@ class AsaasFalso:
 
     Guarda cada chamada em `self.chamadas` para o teste conferir o que foi
     enviado. Com `falhar = True`, responde erro 500 como se o Asaas caísse.
+    `inexistentes` guarda os IDs que ele não conhece (404) e `apagadas`, as assinaturas
+    que já foram encerradas por lá.
     """
 
     def __init__(self):
         self.chamadas = []
         self.falhar = False
+        self.inexistentes = set()
+        self.apagadas = set()
         self.cobrancas = [{"id": "pay_1", "invoiceUrl": "https://sandbox.asaas.com/i/pay_1"}]
 
     def responder(self, requisicao: httpx.Request) -> httpx.Response:
@@ -145,6 +149,14 @@ class AsaasFalso:
         )
         if self.falhar:
             return httpx.Response(500, json={"errors": [{"description": "Erro interno"}]})
+        _, tipo, identificador, *_ = [*caminho.split("/"), ""]
+        if identificador in self.inexistentes:
+            return httpx.Response(404, json={})
+        if requisicao.method == "GET" and caminho == f"/{tipo}/{identificador}":
+            apagada = identificador in self.apagadas
+            return httpx.Response(200, json={"id": identificador, "deleted": apagada})
+        if requisicao.method == "DELETE" and identificador in self.apagadas:
+            return httpx.Response(400, json={"errors": [{"code": "invalid_action"}]})
 
         rotas = {
             ("POST", "/customers"): {"id": "cus_novo"},

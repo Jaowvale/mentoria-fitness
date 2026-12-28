@@ -1,4 +1,4 @@
-"""Apagar um aluno pelo painel precisa encerrar a cobrança dele no Asaas."""
+"""Apagar ou desativar um aluno pelo painel precisa encerrar a cobrança dele no Asaas."""
 
 import pytest
 from django.contrib.admin.models import LogEntry
@@ -72,3 +72,48 @@ def test_nao_da_para_apagar_varios_alunos_de_uma_vez(painel, aluno, asaas_falso)
     painel.post(LISTA, dados)
 
     assert Aluno.objects.filter(pk=aluno.pk).exists()
+
+
+# Desativar: o aluno deixa de entrar no app, então também deixa de pagar
+
+
+def salvar(painel, aluno, **mudancas):
+    dados = {"email": aluno.email, "nome": aluno.nome, "telefone": "", "is_active": "on"}
+    dados = {nome: valor for nome, valor in {**dados, **mudancas}.items() if valor is not None}
+    endereco = reverse("admin:contas_aluno_change", args=[aluno.pk])
+    resposta = painel.post(endereco, dados, follow=True)
+    aluno.refresh_from_db()
+    return resposta
+
+
+def test_desativar_cancela_no_asaas(painel, aluno, plano_basico, criar_assinatura, asaas_falso):
+    criar_assinatura(plano_basico, asaas_id="sub_123")
+
+    salvar(painel, aluno, is_active=None)
+
+    assert aluno.is_active is False
+    assert asaas_falso.chamadas_de("DELETE", "/subscriptions/sub_123")
+
+
+def test_se_o_asaas_falhar_o_aluno_continua_ativo(
+    painel, aluno, plano_basico, criar_assinatura, asaas_falso
+):
+    criar_assinatura(plano_basico)
+    asaas_falso.falhar = True
+
+    resposta = salvar(painel, aluno, is_active=None, nome="Outro Nome")
+
+    assert (aluno.is_active, aluno.nome) == (True, "Ana Souza")
+    assert "Nada foi salvo" in resposta.content.decode()
+    assert not LogEntry.objects.exists()
+
+
+def test_mudar_so_o_nome_nao_mexe_na_cobranca(
+    painel, aluno, plano_basico, criar_assinatura, asaas_falso
+):
+    criar_assinatura(plano_basico)
+
+    salvar(painel, aluno, nome="Ana Maria Souza")
+
+    assert aluno.nome == "Ana Maria Souza"
+    assert asaas_falso.chamadas == []

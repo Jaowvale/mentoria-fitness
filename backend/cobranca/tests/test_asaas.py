@@ -62,3 +62,53 @@ def test_falha_ao_buscar_link_nao_perde_a_assinatura(aluno, plano_basico, asaas_
     assert assinatura.asaas_id == "sub_novo"
     assert assinatura.link_pagamento == ""
     assert Assinatura.objects.count() == 1
+
+
+# Cancelar o que o Asaas já não tem
+
+
+@pytest.mark.parametrize("situacao", ["inexistentes", "apagadas"])
+def test_assinatura_que_ja_nao_existe_no_asaas_conta_como_cancelada(
+    plano_basico, criar_assinatura, asaas_falso, situacao
+):
+    """Sem isso, a conta nunca poderia ser apagada: o Asaas daria erro para sempre."""
+    assinatura = criar_assinatura(plano_basico, asaas_id="sub_123")
+    getattr(asaas_falso, situacao).add("sub_123")
+
+    servicos.cancelar_no_asaas(assinatura)
+
+    assinatura.refresh_from_db()
+    assert assinatura.status == Assinatura.Status.CANCELADA
+
+
+def test_se_nem_o_cliente_existe_a_chave_pode_ser_de_outra_conta(
+    aluno, plano_basico, criar_assinatura, asaas_falso
+):
+    """Com a chave de outra conta do Asaas, tudo parece não existir. Na dúvida, não cancela."""
+    aluno.asaas_cliente_id = "cus_1"
+    aluno.save()
+    assinatura = criar_assinatura(plano_basico, asaas_id="sub_123")
+    asaas_falso.inexistentes |= {"sub_123", "cus_1"}
+
+    with pytest.raises(ErroAsaas):
+        servicos.cancelar_no_asaas(assinatura)
+
+    assinatura.refresh_from_db()
+    assert assinatura.status == Assinatura.Status.ATIVA
+
+
+def test_recusa_do_asaas_com_a_assinatura_viva_continua_sendo_erro(
+    plano_basico, criar_assinatura, asaas_falso
+):
+    assinatura = criar_assinatura(plano_basico, asaas_id="sub_123")
+    original = asaas_falso.responder
+
+    def recusar_a_remocao(requisicao):
+        if requisicao.method == "DELETE":
+            return httpx.Response(400, json={"errors": [{"code": "invalid_action"}]})
+        return original(requisicao)
+
+    asaas_falso.responder = recusar_a_remocao
+
+    with pytest.raises(ErroAsaas):
+        servicos.cancelar_no_asaas(assinatura)
