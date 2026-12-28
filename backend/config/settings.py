@@ -111,6 +111,22 @@ CHANNEL_LAYERS = {
     }
 }
 
+# Contagens dos limites de uso, divididas entre os processos do servidor.
+# Nunca chame cache.clear() fora dos testes: apagaria também a fila do Celery.
+CACHES = {
+    "default": {
+        "BACKEND": "config.cache.CacheComReserva",
+        "LOCATION": REDIS_URL,
+        "KEY_PREFIX": "cache",
+        # Redis travado: desiste em 1 s e usa a reserva, em vez de segurar o aluno.
+        "OPTIONS": {"socket_connect_timeout": 1, "socket_timeout": 1},
+    }
+}
+
+# Quantos proxies nossos ficam na frente do Django. 0 = nenhum: o cabeçalho
+# X-Forwarded-For é ignorado, porque qualquer pessoa pode escrever nele.
+NINJA_NUM_PROXIES = env.int("PROXIES_CONFIAVEIS", default=0)
+
 # E-mail: sem EMAIL_HOST (desenvolvimento), as mensagens aparecem no terminal.
 SERVIDOR_DE_EMAIL = env("EMAIL_HOST", default="").strip()
 if SERVIDOR_DE_EMAIL:
@@ -179,10 +195,16 @@ BUNNY_WEBHOOK_KEY = env("BUNNY_WEBHOOK_KEY", default="").strip()  # somente leit
 # Quanto tempo o link de um vídeo vale. Curto: quem copiar o link não consegue reusar.
 VALIDADE_LINK_VIDEO_SEGUNDOS = env.int("VALIDADE_LINK_VIDEO_SEGUNDOS", default=15 * 60)
 
-# Logs no terminal (erros do Asaas aparecem aqui).
+# Logs no terminal, também em produção. O padrão do Django só mostra os erros com DEBUG
+# ligado. Tudo sobe até o "root", o único que escreve: assim nada sai repetido.
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
-    "handlers": {"console": {"class": "logging.StreamHandler"}},
-    "loggers": {"cobranca": {"handlers": ["console"], "level": "INFO"}},
+    "formatters": {"com_hora": {"format": "{asctime} {levelname} {name}: {message}", "style": "{"}},
+    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "com_hora"}},
+    "root": {"handlers": ["console"], "level": "WARNING"},
+    "loggers": {
+        "django": {"handlers": [], "level": "INFO"},
+        "cobranca": {"level": "INFO"},
+    },
 }

@@ -110,6 +110,16 @@ def _buscar_link(asaas: ClienteAsaas, asaas_id: str) -> str:
         return ""
 
 
+def encerrar_cobranca(aluno) -> None:
+    """Chame antes de apagar um aluno: sem isso, o Asaas seguiria cobrando.
+
+    Pode levantar ErroAsaas; nesse caso, NÃO apague o aluno.
+    """
+    assinatura = assinatura_em_andamento(aluno)
+    if assinatura is not None:
+        cancelar_no_asaas(assinatura)
+
+
 def cancelar_no_asaas(assinatura: Assinatura) -> None:
     """Pede ao Asaas para encerrar. O status local muda pelo webhook SUBSCRIPTION_DELETED.
 

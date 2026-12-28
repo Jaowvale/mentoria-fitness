@@ -1,8 +1,38 @@
-from django.contrib import admin
+from django.contrib import admin, messages
+from django.contrib.admin import ActionLocation
+from django.contrib.admin.forms import AdminAuthenticationForm
 from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.forms import UserChangeForm, UserCreationForm
+from django.core.exceptions import ValidationError
+from django.http import HttpResponseRedirect
+from django.urls import reverse
 
+from cobranca.asaas import ErroAsaas
+from cobranca.models import Assinatura, Pagamento
+from cobranca.servicos import encerrar_cobranca
+from contas.limites import LIMITE_DE_LOGIN, LimitePorEndereco
 from contas.models import Aluno
+from contas.tentativas import MUITAS_TENTATIVAS, esquecer_tentativas, pode_tentar
+
+ALUNO_NAO_APAGADO = (
+    "O aluno não foi apagado: o Asaas não confirmou o cancelamento da cobrança. "
+    "Tente de novo em alguns minutos."
+)
+
+
+class EntradaNoPainelForm(AdminAuthenticationForm):
+    """Login do painel com os mesmos limites de tentativas do app."""
+
+    def clean(self):
+        email = self.cleaned_data.get("username")
+        if email and self.cleaned_data.get("password"):
+            endereco_ok = LimitePorEndereco(LIMITE_DE_LOGIN, "login").allow_request(self.request)
+            if not endereco_ok or not pode_tentar(email):
+                raise ValidationError(MUITAS_TENTATIVAS, code="muitas_tentativas")
+        dados = super().clean()  # confere a senha; se estiver errada, para aqui
+        if self.get_user() is not None:
+            esquecer_tentativas(email)
+        return dados
 
 
 class AlunoCriacaoForm(UserCreationForm):
@@ -50,3 +80,31 @@ class AlunoAdmin(UserAdmin):
             },
         ),
     )
+
+    def delete_model(self, request, obj):
+        """Primeiro encerra a cobrança; só depois apaga."""
+        encerrar_cobranca(obj)
+        super().delete_model(request, obj)
+
+    def delete_view(self, request, object_id, extra_context=None):
+        """Se o Asaas falhar, nada é apagado e o painel explica o motivo.
+
+        O erro é tratado aqui fora, e não no delete_model, para o Django desfazer
+        também a linha "apagou o aluno" do histórico.
+        """
+        try:
+            return super().delete_view(request, object_id, extra_context)
+        except ErroAsaas:
+            self.message_user(request, ALUNO_NAO_APAGADO, messages.ERROR)
+            return HttpResponseRedirect(reverse("admin:contas_aluno_change", args=[object_id]))
+
+    def get_actions(self, request, action_location=ActionLocation.CHANGE_LIST):
+        """Sem "apagar vários": um por vez deixa claro de quem a cobrança não foi cancelada."""
+        acoes = super().get_actions(request, action_location)
+        return {nome: acao for nome, acao in acoes.items() if nome != "delete_selected"}
+
+    def get_deleted_objects(self, objs, request):
+        """Assinatura e pagamento não podem ser apagados sozinhos, mas saem junto com o aluno."""
+        objetos, contagem, sem_permissao, protegidos = super().get_deleted_objects(objs, request)
+        saem_junto = {Assinatura._meta.verbose_name, Pagamento._meta.verbose_name}
+        return objetos, contagem, sem_permissao - saem_junto, protegidos

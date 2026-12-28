@@ -102,7 +102,9 @@ Dentro de `backend/` ou de `app/` (cada um tem os próprios testes):
 | POST | `/api/contas/sair` | Invalida o token atual |
 | DELETE | `/api/contas/eu` | Apaga a conta (LGPD), pedindo a senha |
 
-O app envia o token no cabeçalho `Authorization: Bearer <token>`. No banco fica só o hash do token, que vence em 30 dias e é invalidado ao sair ou trocar a senha. Login e cadastro aceitam até 10 tentativas por minuto. Apagar a conta cancela antes a assinatura no Asaas.
+O app envia o token no cabeçalho `Authorization: Bearer <token>`. No banco fica só o hash do token, que vence em 30 dias e é invalidado ao sair ou trocar a senha. Apagar a conta, pelo app ou pelo painel, cancela antes a assinatura no Asaas; se o Asaas falhar, a conta não é apagada.
+
+**Limite de senha:** 10 tentativas a cada 15 minutos por e-mail, somando app, painel e "apagar conta"; acertar zera a contagem. Há também 30 logins e 30 cadastros por minuto por endereço de rede. As contagens ficam no Redis; se ele cair, continuam na memória de cada processo. No servidor, `PROXIES_CONFIAVEIS=1` faz valer o endereço anotado pelo proxy; sem proxy (0), o cabeçalho `X-Forwarded-For` é ignorado.
 
 ## Cobrança (Asaas)
 
@@ -118,7 +120,7 @@ Como funciona:
 
 1. O aluno escolhe o plano e informa o CPF (exigido pelo Asaas). O CPF vai direto ao Asaas e **não é guardado** no nosso banco.
 2. O backend cria o cliente e a assinatura mensal no Asaas e devolve o link da página de pagamento (Pix, boleto ou cartão). O pagamento acontece fora do app.
-3. O Asaas avisa por **webhook** quando a cobrança é criada, paga, vence ou a assinatura é cancelada. **Só os webhooks mudam o status da assinatura.**
+3. O Asaas avisa por **webhook** quando a cobrança é criada, paga, vence ou a assinatura é cancelada. **Só os webhooks mudam o status da assinatura**; no painel, assinaturas e pagamentos são só para consulta.
 4. Eventos repetidos são ignorados (o `id` de cada evento fica salvo em `EventoWebhook`).
 
 **Regra de acesso:** `aluno.pode_acessar(recurso)` (em `cobranca/acesso.py`) é o único lugar que decide o que cada aluno pode usar. Assinatura vencida continua liberada por `DIAS_TOLERANCIA_ATRASO` dias (provisório: 3).

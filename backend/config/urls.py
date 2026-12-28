@@ -3,10 +3,12 @@ from django.contrib.staticfiles.urls import staticfiles_urlpatterns
 from django.urls import path
 
 from config.api import api
+from contas.admin import EntradaNoPainelForm
 
 admin.site.site_header = "Painel da instrutora"
 admin.site.site_title = "Mentoria Fitness"
 admin.site.index_title = "Gerenciar alunos, planos e conteúdo"
+admin.site.login_form = EntradaNoPainelForm  # com limite de tentativas de senha
 
 urlpatterns = [
     path("admin/", admin.site.urls),

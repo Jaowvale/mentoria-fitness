@@ -11,7 +11,7 @@ TEMPO_LIMITE_SEGUNDOS = 15
 TEMPO_LIMITE_DA_FOTO = 60  # internet de celular pode demorar para mandar
 
 SEM_CONEXAO = "Sem conexão com o servidor. Verifique a internet e tente de novo."
-MUITAS_TENTATIVAS = "Muitas tentativas seguidas. Espere um minuto e tente de novo."
+MUITAS_TENTATIVAS = "Muitas tentativas seguidas. Espere alguns minutos e tente de novo."
 ERRO_NO_SERVIDOR = "O servidor teve um problema. Tente de novo em instantes."
 SESSAO_EXPIRADA = "Sua sessão expirou. Entre de novo."
 

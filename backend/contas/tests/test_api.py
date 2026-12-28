@@ -18,6 +18,7 @@ Rodar só este arquivo:  python -m pytest contas/tests/test_api.py -v
 """
 
 import pytest
+from django.db import IntegrityError
 
 from conftest import SENHA_PADRAO
 from contas.models import Aluno, Token
@@ -138,6 +139,26 @@ def test_login_tem_limite_de_tentativas(client, aluno):
     resposta = client.post(LOGIN, errado, content_type="application/json")
 
     assert resposta.status_code == 429
+
+
+def test_dois_cadastros_ao_mesmo_tempo_com_o_mesmo_email(client, db, monkeypatch):
+    """O segundo passa pela checagem e só o banco percebe. Sem tratar, viraria erro 500
+    e o e-mail iria para o log, dentro da mensagem do Postgres."""
+
+    def banco_recusa(**_):
+        raise IntegrityError("Key (lower(email))=(bia@exemplo.com) already exists.")
+
+    monkeypatch.setattr(Aluno.objects, "create_user", banco_recusa)
+    dados = {
+        "nome": "Bia Lima",
+        "email": "bia@exemplo.com",
+        "senha": SENHA_PADRAO,
+        "aceita_termos": True,
+    }
+
+    resposta = client.post("/api/contas/cadastro", dados, content_type="application/json")
+
+    assert resposta.status_code == 409
 
 
 # Dados do aluno logado

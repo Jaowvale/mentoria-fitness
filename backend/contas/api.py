@@ -20,16 +20,16 @@ Códigos HTTP usados aqui: 200 ok, 201 criado, 204 ok sem conteúdo,
 from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 from ninja import Router
 from ninja.errors import HttpError
 from ninja.responses import Status
-from ninja.throttling import AnonRateThrottle
 
 from cobranca.asaas import ErroAsaas
-from cobranca.servicos import assinatura_em_andamento, cancelar_no_asaas
+from cobranca.servicos import encerrar_cobranca
 from contas.auth import TokenAluno
+from contas.limites import LIMITE_DE_CADASTRO, LIMITE_DE_LOGIN, LimitePorEndereco
 from contas.models import Aluno, Token
 from contas.schemas import (
     AlunoSaida,
@@ -40,19 +40,19 @@ from contas.schemas import (
     SenhaEntrada,
     TokenSaida,
 )
+from contas.tentativas import MUITAS_TENTATIVAS, esquecer_tentativas, pode_tentar
 
 # Um Router agrupa rotas; em config/api.py ele é montado em /api/contas.
 router = Router(tags=["Contas"])
 
-# Limite por IP para dificultar tentativa e erro de senha ("10 por minuto").
-LIMITE_TENTATIVAS = "10/m"
 MENSAGEM_LOGIN_INVALIDO = "E-mail ou senha incorretos."
+EMAIL_JA_USADO = "Já existe uma conta com esse e-mail."
 
 
 @router.post(
     "/cadastro",
     response={201: CadastroSaida, 400: Erro, 409: Erro},
-    throttle=[AnonRateThrottle(LIMITE_TENTATIVAS)],
+    throttle=[LimitePorEndereco(LIMITE_DE_CADASTRO, "cadastro")],
 )
 def cadastrar(request, dados: CadastroEntrada):
     """Cria a conta do aluno e já devolve um token (ele entra direto)."""
@@ -64,7 +64,7 @@ def cadastrar(request, dados: CadastroEntrada):
 
     # iexact = igual, ignorando maiúsculas e minúsculas
     if Aluno.objects.filter(email__iexact=dados.email).exists():
-        return Status(409, {"detail": "Já existe uma conta com esse e-mail."})
+        return Status(409, {"detail": EMAIL_JA_USADO})
 
     # Regras de senha do Django (settings.AUTH_PASSWORD_VALIDATORS): mínimo de
     # 8 caracteres, não pode ser muito comum, só números, nem parecida com o nome.
@@ -74,31 +74,38 @@ def cadastrar(request, dados: CadastroEntrada):
         return Status(400, {"detail": list(erro.messages)})
 
     # transaction.atomic: ou grava aluno E token, ou não grava nenhum dos dois.
-    with transaction.atomic():
-        aluno = Aluno.objects.create_user(
-            email=dados.email,
-            password=dados.senha,
-            nome=dados.nome,
-            telefone=dados.telefone,
-            aceitou_termos_em=timezone.now(),
-        )
-        token = Token.objects.emitir(aluno)
+    try:
+        with transaction.atomic():
+            aluno = Aluno.objects.create_user(
+                email=dados.email,
+                password=dados.senha,
+                nome=dados.nome,
+                telefone=dados.telefone,
+                aceitou_termos_em=timezone.now(),
+            )
+            token = Token.objects.emitir(aluno)
+    except IntegrityError:
+        # Outro cadastro com o mesmo e-mail entrou entre a checagem e a gravação.
+        return Status(409, {"detail": EMAIL_JA_USADO})
     return Status(201, {"token": token, "aluno": aluno})
 
 
 @router.post(
     "/login",
-    response={200: TokenSaida, 401: Erro},
-    throttle=[AnonRateThrottle(LIMITE_TENTATIVAS)],
+    response={200: TokenSaida, 401: Erro, 429: Erro},
+    throttle=[LimitePorEndereco(LIMITE_DE_LOGIN, "login")],
 )
 def entrar(request, dados: LoginEntrada):
     """Confere e-mail e senha e devolve um token novo."""
+    if not pode_tentar(dados.email):
+        raise HttpError(429, MUITAS_TENTATIVAS)
     # authenticate compara o hash da senha digitada com o hash guardado.
     aluno = authenticate(request, username=dados.email, password=dados.senha)
     if aluno is None:
         # Mesma mensagem para e-mail inexistente e senha errada: assim ninguém
         # descobre pelo login quais e-mails têm conta.
         raise HttpError(401, MENSAGEM_LOGIN_INVALIDO)
+    esquecer_tentativas(dados.email)
     return {"token": Token.objects.emitir(aluno)}
 
 
@@ -121,7 +128,7 @@ def sair(request):
 
 @router.delete(
     "/eu",
-    response={204: None, 401: Erro, 502: Erro},
+    response={204: None, 401: Erro, 429: Erro, 502: Erro},
     auth=TokenAluno(),
 )
 def apagar_conta(request, dados: SenhaEntrada):
@@ -132,19 +139,19 @@ def apagar_conta(request, dados: SenhaEntrada):
     assinaturas, mensagens e treinos do aluno.
     """
     aluno = request.auth
+    if not pode_tentar(aluno.email):
+        raise HttpError(429, MUITAS_TENTATIVAS)
     if not aluno.check_password(dados.senha):
         raise HttpError(401, "Senha incorreta.")
+    esquecer_tentativas(aluno.email)
 
     # Antes de apagar, encerra a cobrança no Asaas. Se o Asaas falhar, a conta
     # NÃO é apagada: senão o aluno seguiria pagando sem ter mais conta.
-    assinatura = assinatura_em_andamento(aluno)
-    if assinatura is not None:
-        try:
-            cancelar_no_asaas(assinatura)
-        except ErroAsaas:
-            return Status(
-                502,
-                {"detail": "Não foi possível cancelar sua assinatura agora. Tente de novo."},
-            )
+    try:
+        encerrar_cobranca(aluno)
+    except ErroAsaas:
+        return Status(
+            502, {"detail": "Não foi possível cancelar sua assinatura agora. Tente de novo."}
+        )
     aluno.delete()
     return Status(204, None)

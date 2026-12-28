@@ -118,6 +118,24 @@ def test_apagar_conta_tambem_limita_a_senha(client, aluno, auth):
     assert Aluno.objects.filter(pk=aluno.pk).exists()
 
 
+def test_contagem_que_some_no_meio_nao_vira_erro(client, aluno, monkeypatch):
+    """Outro login certo pode zerar a contagem entre o "criar" e o "somar"."""
+
+    class CacheSemContagem:
+        def add(self, *_):
+            return True
+
+        def incr(self, chave):
+            raise ValueError(chave)
+
+        def delete(self, _):
+            return False
+
+    monkeypatch.setattr("contas.tentativas.cache", CacheSemContagem())
+
+    assert entrar(client, senha=SENHA_PADRAO).status_code == 200
+
+
 # Painel
 
 
