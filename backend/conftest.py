@@ -19,8 +19,10 @@ TOKEN_WEBHOOK_TESTE = "token-do-webhook-de-teste"
 
 
 @pytest.fixture(autouse=True)
-def limpar_cache():
-    # O limite de tentativas (throttle) usa o cache; cada teste começa do zero.
+def limpar_cache(settings):
+    # O limite de tentativas usa o cache; cada teste começa do zero. Na memória, e não no
+    # Redis: o clear() apagaria a fila de tarefas e o chat do ambiente de desenvolvimento.
+    settings.CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
     cache.clear()
     yield
     cache.clear()
